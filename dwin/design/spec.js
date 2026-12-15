@@ -16,12 +16,8 @@
     vp: {
       key: 0x1000,
       progress: 0x1100,
-      dispensedMl: 0x1102,
-      targetMl: 0x1104,
       countdown: 0x1106,
       network: 0x1108,
-      problemText: 0x1200,
-      outOfServiceText: 0x1210,
     },
 
     // Return key codes written to VP 0x1000.
@@ -33,13 +29,15 @@
       start: 0x0020,
     },
 
+    // Icon library 48.icl (icons/NNN_name.bmp, NNN = icon ID): 0-100 progress bar steps (ID = percent),
+    // 101-105 network icons, 106-115 countdown digits 0-9.
     // Network icon (Variable icon on VP 0x1108): value -> image in icons/.
     networkIcons: ['net_0_offline', 'net_1', 'net_2', 'net_3', 'net_4'],
 
     pages: [
       {
         id: 0, name: 'starting', title: 'Starting',
-        purpose: 'Shown at power-on until the N58 reports MQTT_OK, then Welcome. No network after 60 s: Out of service.',
+        purpose: 'Shown at power-on (logo, design partner credit, water) until the N58 reports MQTT_OK, then Welcome. No network after 60 s: Out of service.',
         controls: [],
       },
       {
@@ -66,17 +64,15 @@
         purpose: `Static UPI QR for ${ml} ml (Rs ${rupees}). 90 s countdown. Payment: Dispensing. Cancel or timeout: Choose water.`,
         controls: [
           { kind: 'icon', vp: 'network', rect: [948, 22, 56, 40], label: 'Network icon', sample: 4 },
-          { kind: 'int', vp: 'countdown', rect: [672, 486, 96, 64], digits: 2, font: 48, label: 'Countdown, seconds', sample: 85 },
+          { kind: 'int', vp: 'countdown', rect: [664, 490, 80, 64], digits: 2, align: 'right', label: 'Countdown, seconds (Art variable: digit icons 106-115 in 48.icl, 40x64)', sample: 85 },
           { kind: 'key', key: 'back', rect: [800, 486, 200, 72], label: 'Cancel' },
         ],
       })),
       {
         id: 6, name: 'dispensing', title: 'Dispensing',
-        purpose: 'Water is running. Values update about 5 times a second.',
+        purpose: 'Water is running. The progress bar updates about 5 times a second.',
         controls: [
-          { kind: 'bar', vp: 'progress', rect: [112, 300, 800, 56], label: 'Progress 0-100 %', sample: 64 },
-          { kind: 'int', vp: 'dispensedMl', rect: [300, 384, 190, 80], digits: 4, font: 64, align: 'right', label: 'Dispensed ml', sample: 320 },
-          { kind: 'int', vp: 'targetMl', rect: [540, 384, 150, 80], digits: 4, font: 64, align: 'left', label: 'Target ml', sample: 500 },
+          { kind: 'bar', vp: 'progress', rect: [112, 300, 800, 56], label: 'Progress 0-100 % (Variable icon: icons 0-100 in 48.icl)', sample: 64 },
         ],
       },
       {
@@ -85,18 +81,9 @@
         controls: [],
       },
       {
-        id: 8, name: 'problem', title: 'Problem with your order',
-        purpose: 'Dispense failed (NO_FLOW, timeout, low water mid-fill). Shown for 10 s, then Welcome.',
-        controls: [
-          { kind: 'text', vp: 'problemText', bytes: 40, rect: [162, 318, 700, 60], font: 28, label: 'What happened, written by the ESP32', sample: 'Dispensed 120 of 500 ml.' },
-        ],
-      },
-      {
-        id: 9, name: 'out_of_service', title: 'Out of service',
-        purpose: 'No network, tank empty or maintenance. Leaves on its own when the cause clears.',
-        controls: [
-          { kind: 'text', vp: 'outOfServiceText', bytes: 40, rect: [162, 318, 700, 60], font: 28, label: 'Reason, written by the ESP32', sample: 'No network connection' },
-        ],
+        id: 8, name: 'out_of_service', title: 'Out of service',
+        purpose: 'No network, tank empty or maintenance. Message in red, no reason text. Leaves on its own when the cause clears.',
+        controls: [],
       },
     ],
   };

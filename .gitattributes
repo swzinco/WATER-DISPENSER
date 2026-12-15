@@ -1,3 +1,12 @@
 * text=auto eol=lf
 *.png binary
 *.jpg binary
+
+# DWIN / DGUS files must stay byte-for-byte
+*.bmp binary
+*.icl binary
+*.bin binary
+*.lib binary
+*.tft binary
+*.hmi binary
+dwin/dwin_v1.0.0/** binary

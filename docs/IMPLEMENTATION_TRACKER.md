@@ -66,11 +66,11 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 
 | ID | Task | Depends on | Owner | Status | Done when |
 |---|---|---|---|---|---|
-| M1.1 | Design DGUS pages 0–9 (Starting, Welcome, Choose, QR×3, Dispensing, Thank you, Problem, Out of service) | P0.8 | | In progress | Pages load on the display. Background images, icons and layout done (`dwin/DWIN_LAYOUT.md`); DGUS project not built yet |
+| M1.1 | Design DGUS pages 0–8 (Starting, Welcome, Choose, QR×3, Dispensing, Thank you, Out of service) | P0.8 | | In progress | Pages load on the display. Background images, icons and layout done (`dwin/DWIN_LAYOUT.md`); build steps in `dwin/DGUS_BUILD_GUIDE.md`; DGUS project not built yet |
 | M1.2 | Placeholder QR images on pages 3–5 (real ones in M4.10) | M1.1 | | In progress | Each QR page shows an image and its price |
 | M1.3 | Touch return keys on VP `0x1000` (codes `0x0001`–`0x0003`, `0x0010`, `0x0020`) | M1.1 | | Not started | Key frames seen on the ESP32 serial log |
 | M1.4 | ESP32 `dwin` module: 5A A5 frame parser, page switch, write int / text VP | P0.2 | | Not started | Unit tested against sample frames |
-| M1.5 | ESP32 `app` state machine: WELCOME, DASHBOARD, QR_SHOWN (90 s), DISPENSING, THANK_YOU, ERROR, OUT_OF_SERVICE | M1.4 | | Not started | All transitions in ARCHITECTURE §10.1 work |
+| M1.5 | ESP32 `app` state machine: WELCOME, DASHBOARD, QR_SHOWN (90 s), DISPENSING, THANK_YOU, OUT_OF_SERVICE | M1.4 | | Not started | All transitions in ARCHITECTURE §10.1 work |
 | M1.6 | QR countdown on VP `0x1106`; Cancel returns to Dashboard | M1.5 | | Not started | Timeout and Cancel both return to Dashboard |
 | M1.7 | Simulated dispense: serial command `sim 500` runs the dispensing screen | M1.5 | | Not started | Progress bar runs, then Thank-you, then Welcome |
 | M1.8 | Test pass: navigation, cancel, timeout, dispense from any screen | M1.1–M1.7 | | Not started | Logged in Test log (§5) |

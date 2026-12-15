@@ -181,16 +181,15 @@ Display: DMG10600C070_03WTC (7", 1024 x 600, landscape). Images, control positio
 
 | Page ID | Name | Content |
 |---|---|---|
-| 0 | Starting | logo, "Starting… connecting to the network" (until `MQTT_OK`; 60 s → Out of service) |
+| 0 | Starting | logo, Design Partner credit, water (until `MQTT_OK`; 60 s → Out of service) |
 | 1 | Welcome | logo, "Touch to start", prices, network icon |
 | 2 | Choose water | 3 cards: 250 ml ₹3 · 500 ml ₹5 · 1000 ml ₹10, Back, network icon |
 | 3 | QR 250 | static QR image, "₹3", 3 steps, countdown, Cancel |
 | 4 | QR 500 | static QR image, "₹5", 3 steps, countdown, Cancel |
 | 5 | QR 1000 | static QR image, "₹10", 3 steps, countdown, Cancel |
-| 6 | Dispensing | "Payment received", progress bar, "xxx / 500 ml" |
+| 6 | Dispensing | "Payment received", progress bar |
 | 7 | Thank you | "Enjoy your water!" (5 s) |
-| 8 | Problem | failure text from the ESP32, refund note (10 s) |
-| 9 | Out of service | reason text |
+| 8 | Out of service | "Temporarily out of service" in red, no reason text |
 
 ### 7.2 VP addresses
 
@@ -198,12 +197,8 @@ Display: DMG10600C070_03WTC (7", 1024 x 600, landscape). Images, control positio
 |---|---|---|---|
 | `0x1000` | Return-key (touch) | DWIN → ESP32 | key codes below |
 | `0x1100` | int16 | ESP32 → DWIN | progress 0–100 % |
-| `0x1102` | int16 | ESP32 → DWIN | dispensed ml |
-| `0x1104` | int16 | ESP32 → DWIN | target ml |
 | `0x1106` | int16 | ESP32 → DWIN | QR countdown (s) |
 | `0x1108` | int16 | ESP32 → DWIN | network icon index (0 offline, 1–4 bars) |
-| `0x1200` | text, 40 bytes | ESP32 → DWIN | problem text (page 8) |
-| `0x1210` | text, 40 bytes | ESP32 → DWIN | out-of-service reason (page 9) |
 
 Key codes on `0x1000`: `0x0001` 250 ml · `0x0002` 500 ml · `0x0003` 1000 ml · `0x0010` Cancel/Back · `0x0020` Welcome tap.
 
@@ -247,7 +242,7 @@ UART-1, 115200 8N1. One JSON object per line, terminated by `\n`, max 512 bytes.
 | both | `{"t":"ping"}` / `{"t":"pong"}` | UART link heartbeat every 5 s |
 
 - The N58 owns the device ID, broker credentials, TLS and LWT.
-- If the ESP32 sees no `pong` for 15 s, or `state != MQTT_OK` → the network icon shows offline and the ESP32 switches to Out of service (page 9) when idle.
+- If the ESP32 sees no `pong` for 15 s, or `state != MQTT_OK` → the network icon shows offline and the ESP32 switches to Out of service (page 8) when idle.
 - The N58 buffers `evt` messages while MQTT is down (up to 10) and publishes them on reconnect.
 
 ## 10. ESP32 firmware (PlatformIO, Arduino)
@@ -263,13 +258,13 @@ BOOT ─► STARTING ─(MQTT_OK)─► WELCOME ◄──(5 s)── THANK_YOU
           │   └─────────────────┘                    │
           │                                          │
    (any state) ── dispense cmd ──► DISPENSING ───────┘
-                                       │ failed
+                                       │ failed (cloud refunds automatically)
                                        ▼
-                                   ERROR (10 s) ─► WELCOME
+                                    WELCOME
    (any idle state) ── offline ──► OUT_OF_SERVICE ── online ──► WELCOME
 ```
 
-Timings: QR page 90 s, Choose water idle 30 s, Thank you 5 s, Problem (ERROR) 10 s, Starting → Out of service after 60 s without network.
+Timings: QR page 90 s, Choose water idle 30 s, Thank you 5 s, Starting → Out of service after 60 s without network.
 
 A `dispense` that arrives while DISPENSING gets `failed/BUSY`. This shouldn't happen because the cloud serialises orders.
 

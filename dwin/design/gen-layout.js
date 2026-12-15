@@ -7,10 +7,10 @@ const hex = (n) => '0x' + n.toString(16).toUpperCase().padStart(4, '0');
 const name = (p) => `${String(p.id).padStart(2, '0')}_${p.name}`;
 const kindText = {
   key: 'Basic touch, Return key code',
-  int: 'Data variable display (int16)',
+  int: 'Art variable (int16)',
   text: 'Text display (ASCII)',
   icon: 'Variable icon',
-  bar: 'Progress bar (int16 0-100)',
+  bar: 'Variable icon (int16 0-100)',
 };
 
 const L = [];
@@ -25,7 +25,7 @@ L.push('|---|---|---|');
 L.push('| `design/out/backgrounds/` | `NN_name.bmp`, 24-bit, 1024x600, no live values | Page backgrounds in DGUS II. The number prefix is the page id |');
 L.push('| `design/out/preview/` | Same pages with sample values | How the customer sees it |');
 L.push('| `design/out/overlay/` | Preview + outline and VP / key code of every control | Placing controls in DGUS |');
-L.push('| `design/out/icons/` | `net_0_offline` .. `net_4` (56x40), `bar_full` (800x56) | Icon library: network icon, progress bar |');
+L.push('| `design/out/icons/` | `NNN_name.bmp`, NNN = icon ID: `000`-`100` progress bar steps (800x56, ID = percent), `101`-`105` network icons (56x40), `106`-`115` countdown digits 0-9 (40x64) | Icon library `48.icl` |');
 L.push('');
 L.push('Re-render after a change: `powershell -ExecutionPolicy Bypass -File dwin\\design\\render.ps1`, then `node dwin/design/gen-layout.js`.');
 L.push('');
@@ -33,9 +33,10 @@ L.push('## Notes for DGUS');
 L.push('');
 L.push('- Serial: UART2, 115200 8N1, CRC off (ARCHITECTURE.md section 7).');
 L.push('- Every touch area writes its key code to VP `0x1000` with auto-upload on, so the ESP32 sees `5A A5 06 83 10 00 01 00 <code>`.');
-L.push('- Text controls are left-aligned in DGUS. The ESP32 centres the problem / out-of-service text by padding with spaces (use a fixed-width ASCII font).');
-L.push('- Live values use the DWIN font in navy `#2B2D6F` (problem text: amber `#A45F00`) with a transparent background; the boxes behind them are in the background image.');
-L.push('- Progress bar: the empty track is in the Dispensing background; show VP `0x1100` (0-100 %) over it with `icons/bar_full.bmp`.');
+L.push('- There are no text controls: every message is in the background images.');
+L.push('- Step by step build instructions: [DGUS_BUILD_GUIDE.md](DGUS_BUILD_GUIDE.md).');
+L.push('- Countdown on the QR pages (VP `0x1106`): Art variable with the digit icons 106-115 (40x64, navy on white), 2 digits, no leading zero.');
+L.push('- Progress bar: Variable icon on VP `0x1100`, value 0-100 shows icon 0-100 (the bar filled to that percent) over the empty track in the Dispensing background.');
 L.push('- Page 1 (Welcome): one touch area for key `0x0020` covers the whole screen. The overlay image does not outline it.');
 L.push('- The QR pages hold a **test** QR that opens the demo server\'s simulated UPI page (`/sim/upi/qr/<ml>`, no real money). The address is set by `QR_BASE_URL` in `design/gen-qr.js`. Replace with the Razorpay static QR images in M4.10.');
 L.push('');

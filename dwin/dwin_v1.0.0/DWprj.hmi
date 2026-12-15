@@ -1,0 +1,17 @@
+[INIT]
+PICFIX=1
+VARCount=64
+Version=0
+ProVersion=651
+SCREENDSIZE=1024X600
+SPADDRESS=5000
+[IMG]
+00=00_starting.jpg
+01=01_welcome.jpg
+02=02_choose.jpg
+03=03_qr_250.jpg
+04=04_qr_500.jpg
+05=05_qr_1000.jpg
+06=06_dispensing.jpg
+07=07_thank_you.jpg
+08=08_out_of_service.jpg

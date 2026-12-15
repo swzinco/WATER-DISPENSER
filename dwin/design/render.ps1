@@ -4,7 +4,8 @@
 #   backgrounds\NN_name.bmp  24-bit BMP, 1024x600, for DGUS (no live values)
 #   preview\NN_name.png      with sample values
 #   overlay\NN_name.png      preview + DGUS control outlines (see DWIN_LAYOUT.md)
-#   icons\*.bmp              network icons (Variable icon on VP 0x1108) and the full progress bar
+#   icons\NNN_name.bmp       icon library for 48.icl; NNN is the icon ID (see DGUS_BUILD_GUIDE.md):
+#                            000-100 progress bar steps, 101-105 network icons, 106-115 countdown digits
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
@@ -26,11 +27,11 @@ function Shot([string]$query, [string]$png) {
   if (-not (Test-Path $png)) { throw "No screenshot for $query" }
 }
 
-function ToBmp24([string]$png, [string]$bmp, [int]$w = 0, [int]$h = 0) {
+function ToBmp24([string]$png, [string]$bmp, [int]$w = 0, [int]$h = 0, [int]$y = 0) {
   $src = [System.Drawing.Bitmap]::FromFile($png)
   try {
     if ($w -eq 0) { $w = $src.Width; $h = $src.Height }
-    $rect = New-Object System.Drawing.Rectangle 0, 0, $w, $h
+    $rect = New-Object System.Drawing.Rectangle 0, $y, $w, $h
     $dst = $src.Clone($rect, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
     $dst.Save($bmp, [System.Drawing.Imaging.ImageFormat]::Bmp)
     $dst.Dispose()
@@ -39,7 +40,7 @@ function ToBmp24([string]$png, [string]$bmp, [int]$w = 0, [int]$h = 0) {
 
 # Page ids and names come from spec.js (kept in step by hand: id -> name).
 $pages = [ordered]@{ 0 = 'starting'; 1 = 'welcome'; 2 = 'choose'; 3 = 'qr_250'; 4 = 'qr_500'; 5 = 'qr_1000'; 6 = 'dispensing';
-  7 = 'thank_you'; 8 = 'problem'; 9 = 'out_of_service' }
+  7 = 'thank_you'; 8 = 'out_of_service' }
 
 $tmp = Join-Path $out 'tmp.png'
 foreach ($id in $pages.Keys) {
@@ -51,11 +52,27 @@ foreach ($id in $pages.Keys) {
   Write-Host "page $name"
 }
 
+# Icon library (48.icl). The number prefix is the icon ID, so adding the files in name order gives the right IDs.
+Get-ChildItem (Join-Path $out 'icons') -Filter *.bmp | Remove-Item
+foreach ($k in 0..10) {
+  Shot "?icon=bars_$k" $tmp
+  foreach ($i in 0..9) {
+    $pct = $k * 10 + $i
+    if ($pct -gt 100) { break }
+    ToBmp24 $tmp (Join-Path $out ('icons\{0:D3}_bar_{0:D3}.bmp' -f $pct)) 800 56 ($i * 60)
+  }
+}
+$id = 101
 foreach ($n in 'net_0_offline', 'net_1', 'net_2', 'net_3', 'net_4') {
   Shot "?icon=$($n -replace '_offline','')" $tmp
-  ToBmp24 $tmp (Join-Path $out "icons\$n.bmp") 56 40
+  ToBmp24 $tmp (Join-Path $out ('icons\{0:D3}_{1}.bmp' -f $id, $n)) 56 40
+  $id++
 }
-Shot '?icon=bar_full' $tmp
-ToBmp24 $tmp (Join-Path $out 'icons\bar_full.bmp') 800 56
+foreach ($d in 0..9) {
+  Shot "?icon=num_$d" $tmp
+  ToBmp24 $tmp (Join-Path $out ('icons\{0:D3}_num_{1}.bmp' -f $id, $d)) 40 64
+  $id++
+}
 Remove-Item $tmp
 Write-Host "icons done -> $out"
+& (Join-Path $here 'to-jpg.ps1')

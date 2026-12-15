@@ -20,3 +20,8 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# DWIN: local archives, ICL tool scratch output, old ICL backups
+*.rar
+dwin/design/out/*/Out/
+dwin/backup/
