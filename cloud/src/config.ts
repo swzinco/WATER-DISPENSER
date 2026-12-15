@@ -29,8 +29,9 @@ const schema = z.object({
   QR_ID_500: z.string().optional(),
   QR_ID_1000: z.string().optional(),
 
-  ADMIN_USER: z.string().min(1),
-  ADMIN_PASSWORD: z.string().min(12),
+  // Dashboard login. Leave both out for an open dashboard (no login; only failed refunds can be retried).
+  ADMIN_USER: z.string().min(1).optional(),
+  ADMIN_PASSWORD: z.string().min(12).optional(),
 
   CMD_TTL_SECONDS: num(45),
   ACK_GRACE_SECONDS: num(10),
@@ -80,6 +81,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     throw new Error(`Invalid configuration:\n${lines.join('\n')}`);
   }
   const env = parsed.data;
+  if (!env.ADMIN_USER !== !env.ADMIN_PASSWORD) {
+    throw new Error('Invalid configuration:\n  ADMIN_USER and ADMIN_PASSWORD: set both (dashboard login) or neither (open dashboard)');
+  }
 
   let payments: PaymentSettings = { mode: 'mock' };
   if (env.PAYMENT_MODE === 'razorpay') {

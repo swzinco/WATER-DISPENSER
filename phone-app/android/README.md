@@ -47,7 +47,7 @@ Razorpay checkout is native code, so the app does **not** run in Expo Go. Use a 
    npm run android
    ```
 
-Other servers: set `extra.apiBaseUrl` in `app.json` and rebuild, or start Metro with `EXPO_PUBLIC_API_BASE_URL=https://... npx expo start`. Release builds only allow HTTPS.
+Server: `extra.apiBaseUrl` in `app.json` (default: the demo server on the dev droplet, `http://168.144.178.223:3000`). For a server on this PC start Metro with `EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3000 npx expo start` and run `adb reverse tcp:3000 tcp:3000`. Release builds only allow HTTPS, except hosts in `WATER_EXTRA_CLEARTEXT_HOSTS` (test builds only).
 
 The machine id is `extra.deviceId` in `app.json` (`WD001`).
 

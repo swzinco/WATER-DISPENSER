@@ -137,7 +137,7 @@ Stack: Node.js (Express) · PostgreSQL (SQLite acceptable for v1) · Mosquitto o
 | POST | `/api/orders` | App | body `{ml}` → `{orderId, rzpOrderId, amount, keyId}` |
 | GET | `/api/orders/:id` | App | order status |
 | POST | `/webhooks/razorpay` | Gateway | payment / refund events |
-| GET | `/admin/orders` | Operator | list, filter, manual refund (basic auth) |
+| GET | `/dashboard` | Owners | machine status, today's numbers, latest orders, CSV, retry failed refunds (login optional; none for now) |
 
 ### 6.2 MQTT topics
 
@@ -182,7 +182,7 @@ Display: DMG10600C070_03WTC (7", 1024 x 600, landscape). Images, control positio
 | Page ID | Name | Content |
 |---|---|---|
 | 0 | Starting | logo, "Starting… connecting to the network" (until `MQTT_OK`; 60 s → Out of service) |
-| 1 | Welcome | logo, "Touch to start", prices, network icon; hidden service corner |
+| 1 | Welcome | logo, "Touch to start", prices, network icon |
 | 2 | Choose water | 3 cards: 250 ml ₹3 · 500 ml ₹5 · 1000 ml ₹10, Back, network icon |
 | 3 | QR 250 | static QR image, "₹3", 3 steps, countdown, Cancel |
 | 4 | QR 500 | static QR image, "₹5", 3 steps, countdown, Cancel |
@@ -190,9 +190,7 @@ Display: DMG10600C070_03WTC (7", 1024 x 600, landscape). Images, control positio
 | 6 | Dispensing | "Payment received", progress bar, "xxx / 500 ml" |
 | 7 | Thank you | "Enjoy your water!" (5 s) |
 | 8 | Problem | failure text from the ESP32, refund note (10 s) |
-| 9 | Out of service | reason text; hidden service corner |
-| 10 | Service login | PIN entry (numeric keypad) |
-| 11 | Service | signal, network state, firmware, tank, pulses/L, orders today; Test 100 ml, Exit |
+| 9 | Out of service | reason text |
 
 ### 7.2 VP addresses
 
@@ -206,15 +204,8 @@ Display: DMG10600C070_03WTC (7", 1024 x 600, landscape). Images, control positio
 | `0x1108` | int16 | ESP32 → DWIN | network icon index (0 offline, 1–4 bars) |
 | `0x1200` | text, 40 bytes | ESP32 → DWIN | problem text (page 8) |
 | `0x1210` | text, 40 bytes | ESP32 → DWIN | out-of-service reason (page 9) |
-| `0x1300` | int16 | ESP32 → DWIN | service: RSSI (dBm) |
-| `0x1302` | int16 | ESP32 → DWIN | service: pulses per litre |
-| `0x1304` | int16 | ESP32 → DWIN | service: orders today |
-| `0x1310` | text, 16 bytes | ESP32 → DWIN | service: network state |
-| `0x1320` | text, 16 bytes | ESP32 → DWIN | service: firmware version |
-| `0x1330` | text, 16 bytes | ESP32 → DWIN | service: tank state |
-| `0x1400` | int16 | DWIN → ESP32 | service PIN entered (data input, auto-upload) |
 
-Key codes on `0x1000`: `0x0001` 250 ml · `0x0002` 500 ml · `0x0003` 1000 ml · `0x0010` Cancel/Back · `0x0020` Welcome tap · `0x0030` hidden service corner (5 taps in 3 s → Service login) · `0x0040` Test 100 ml · `0x0042` Service exit.
+Key codes on `0x1000`: `0x0001` 250 ml · `0x0002` 500 ml · `0x0003` 1000 ml · `0x0010` Cancel/Back · `0x0020` Welcome tap.
 
 ### 7.3 Frames
 
@@ -276,7 +267,6 @@ BOOT ─► STARTING ─(MQTT_OK)─► WELCOME ◄──(5 s)── THANK_YOU
                                        ▼
                                    ERROR (10 s) ─► WELCOME
    (any idle state) ── offline ──► OUT_OF_SERVICE ── online ──► WELCOME
-   WELCOME / OUT_OF_SERVICE ── 5 taps on service corner ──► SERVICE_LOGIN ── PIN ok ──► SERVICE ── Exit ──► WELCOME
 ```
 
 Timings: QR page 90 s, Choose water idle 30 s, Thank you 5 s, Problem (ERROR) 10 s, Starting → Out of service after 60 s without network.

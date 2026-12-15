@@ -37,7 +37,6 @@
   .value { position: absolute; display: flex; align-items: center; font-weight: 700; color: var(--navy); white-space: nowrap; }
   .ol { position: absolute; border: 2px dashed #E0007A; background: rgba(224,0,122,.06); }
   .ol span { position: absolute; left: 0; top: 0; background: #E0007A; color: #fff; font: 600 12px/16px Consolas, monospace; padding: 1px 4px; white-space: nowrap; }
-  .tile-label { position: absolute; font-size: 20px; color: var(--muted); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -109,7 +108,7 @@ const pages = {
       ${header('Scan &amp; pay')}
       <div class="card" style="left:56px; top:108px; width:412px; height:412px; border-radius:20px"></div>
       <div class="abs" style="left:82px; top:134px; width:360px; height:360px">${QR_PLACEHOLDERS[p.ml].replace('<svg', '<svg width="360" height="360"')}</div>
-      <div class="abs" style="left:56px; top:530px; width:412px; text-align:center; font-size:18px; color:var(--amber)">Placeholder QR &ndash; replace with the Razorpay QR (M4.10)</div>
+      <div class="abs" style="left:56px; top:530px; width:412px; text-align:center; font-size:18px; color:var(--amber)">Test QR &ndash; simulated payment, no real money</div>
       <div class="abs" style="left:520px; top:104px; font-size:30px; color:var(--muted); font-weight:600">Pay</div>
       <div class="abs" style="left:516px; top:128px; font-size:110px; line-height:130px; font-weight:800; color:var(--blue)">&#8377;${p.rupees}</div>
       <div class="abs" style="left:520px; top:258px; font-size:36px; font-weight:700; color:var(--navy)">for ${p.ml} ml of water</div>
@@ -158,24 +157,6 @@ const pages = {
       <div class="abs center" style="top:410px; font-size:26px; color:var(--text)">Please try again in a little while.</div>
     </div>`,
 
-  service_login: () => `
-    <div class="page">
-      ${header('Service')}
-      <div class="abs center" style="top:150px; font-size:32px; font-weight:700; color:var(--navy)">Enter the service PIN</div>
-      <div class="abs" style="left:362px; top:220px; width:300px; height:80px; border-radius:16px; background:#fff; border:3px solid var(--navy)"></div>
-      <div class="abs center" style="top:326px; font-size:22px; color:var(--muted)">Tap the box to open the keypad</div>
-      <div class="btn ghost" style="left:24px; top:506px; width:200px; height:72px">&larr; Back</div>
-    </div>`,
-
-  service: () => `
-    <div class="page">
-      ${header('Service')}
-      ${[['Signal (dBm)',0,0],['Network',1,0],['Firmware',2,0],['Tank',0,1],['Pulses per litre',1,1],['Orders today',2,1]].map(([l,c,r]) => `
-        <div class="card" style="left:${56 + c*310}px; top:${130 + r*160}px; width:292px; height:132px; border-radius:18px"></div>
-        <div class="tile-label" style="left:${72 + c*310}px; top:${146 + r*160}px">${l}</div>`).join('')}
-      <div class="btn primary" style="left:560px; top:506px; width:240px; height:72px">Test 100 ml</div>
-      <div class="btn ghost" style="left:824px; top:506px; width:176px; height:72px">Exit</div>
-    </div>`,
 };
 
 function liveControl(c) {

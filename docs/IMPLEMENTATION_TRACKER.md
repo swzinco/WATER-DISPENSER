@@ -42,7 +42,7 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 | D2 | Water measurement | Flow sensor (timed as fallback) | M2 hardware order | Pending | |
 | D3 | Partial-dispense refund rule | Full refund if < 50% dispensed | M4.7 | Pending | |
 | D4 | Tank level sensor | Yes | M2.1 | Pending | |
-| D5 | Server hosting and domain | Small cloud VPS + domain + TLS | M3.1 | Pending | |
+| D5 | Server hosting and domain | Small cloud VPS + domain + TLS | M3.1 | Partly decided | DigitalOcean (2026-12-15). For now the demo runs on the shared Ri-Gas dev droplet `rigas-dev-01` (168.144.178.223), own containers in `/opt/water`. Domain + TLS still open |
 | D6 | App login | None in v1 | M5 | Decided | No login in v1 (2026-12-15) |
 
 ---
@@ -66,7 +66,7 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 
 | ID | Task | Depends on | Owner | Status | Done when |
 |---|---|---|---|---|---|
-| M1.1 | Design DGUS pages 0–11 (Starting, Welcome, Choose, QR×3, Dispensing, Thank you, Problem, Out of service, Service login, Service) | P0.8 | | In progress | Pages load on the display. Background images, icons and layout done (`dwin/DWIN_LAYOUT.md`); DGUS project not built yet |
+| M1.1 | Design DGUS pages 0–9 (Starting, Welcome, Choose, QR×3, Dispensing, Thank you, Problem, Out of service) | P0.8 | | In progress | Pages load on the display. Background images, icons and layout done (`dwin/DWIN_LAYOUT.md`); DGUS project not built yet |
 | M1.2 | Placeholder QR images on pages 3–5 (real ones in M4.10) | M1.1 | | In progress | Each QR page shows an image and its price |
 | M1.3 | Touch return keys on VP `0x1000` (codes `0x0001`–`0x0003`, `0x0010`, `0x0020`) | M1.1 | | Not started | Key frames seen on the ESP32 serial log |
 | M1.4 | ESP32 `dwin` module: 5A A5 frame parser, page switch, write int / text VP | P0.2 | | Not started | Unit tested against sample frames |
@@ -113,7 +113,7 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 | M4.6 | Webhook `/webhooks/razorpay`: signature check, `qr_code.credited`, `order.paid`, idempotent on `payment_id` | M4.4, M4.5 | | Done | Bad signature → 400; replayed webhook → no 2nd dispense |
 | M4.7 | Refund service: rule from D3, call refund API, handle `refund.processed` / `refund.failed` | M4.6, D3 | | Done | Failed order shows REFUNDED |
 | M4.8 | Device simulator script (fake WD001 over MQTT, can succeed / fail / go silent) | M4.3 | | Done | Used in automated tests |
-| M4.9 | Admin page: order list, filter, manual refund (basic auth) | M4.4 | | Done | Operator can see and refund orders |
+| M4.9 | Owners' dashboard `/dashboard`: machine status, today's numbers, latest orders, CSV, retry failed refunds (replaces the admin page; no login for now) | M4.4 | | Done | Owners can see today's business and retry a failed refund |
 | M4.10 | Load real QR images into DWIN pages 3–5 | M4.5, M1.2 | | Not started | Scanning each QR shows the right amount |
 | M4.11 | Test pass: payment → dispense; device fails → refund; device offline → refund; duplicate webhook | M4.1–M4.10 | | In progress | Logged |
 
@@ -145,6 +145,8 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 
 | # | Date | Issue / risk | Task | Owner | Status | Resolution |
 |---|---|---|---|---|---|---|
+| 6 | 2026-12-15 | Cloud dashboard (owners only) will have **no login for now**, on the public server: anyone with the link sees sales and can press Refund. Acceptable only while payments are simulated | M4.9 | | Open | Add per-owner username + password logins (decided) before real payments (D1) |
+| 5 | 2026-12-15 | Water demo shares the Ri-Gas dev droplet (168.144.178.223): shared CPU/RAM, and the droplet's own firewall (ufw) is off, so only the DigitalOcean Cloud Firewall protects it. The demo is public: anyone with the link can make simulated payments (no real money) | D5 | | Open | Move to its own droplet / real server with domain + TLS before the field test (M6) |
 | 4 | 2026-12-15 | Real payments deferred: no Razorpay account or keys for now. Cloud and app are tested with simulated payments (`npm run demo`). Tasks needing a real gateway (M4.5, M4.10, M4.11 test-mode part, M5.4, M5.7, M6.1) wait | D1 | | Open | Revisit before field test (M6) |
 | 3 | 2026-12-15 | Native Android build failed from `C:\Users\...\Documents\Water Dispensing System\WATER-DISPENSER\phone-app\android`: path too long for the C++ (CMake/ninja) step on Windows | M5.2 | | Done | Project moved to `D:\WaterDispenser` (app path 32 characters); builds from its own folder |
 | 2 | 2026-12-15 | Cloud stack: TypeScript, PostgreSQL, Express 5, node-pg-migrate (same patterns as Ri-Gas backend). Order timing: command expires 45 s after sending, refund 10 s after that if not acknowledged | M4 | | Done | See cloud/README.md |
@@ -154,6 +156,13 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 
 | Date | Task ID | Test | Result (Pass / Fail) | Notes | Tester |
 |---|---|---|---|---|---|
+| 2026-12-15 | M5.3, M5.6 | App points at the droplet demo server (`app.json` extra.apiBaseUrl `http://168.144.178.223:3000`). Home: while the server can't be reached, status shows "Machine status unknown: no connection" and Buy is disabled (it used to keep showing the last "online"). Typecheck OK | Open | Not yet checked on the phone (not connected). The debug app still loads its code from Metro over USB; a phone with no cable needs a standalone test APK (`WATER_EXTRA_CLEARTEXT_HOSTS=168.144.178.223` for plain http) | |
+| 2026-12-15 | M4.9, M1.2, D5 | New DigitalOcean Cloud Firewall `water-demo` (inbound TCP 3000 from all) attached to the droplet. From the internet: `http://168.144.178.223:3000/dashboard` 200, QR pay page `/sim/upi/qr/500` 200; demo control port 3001 still closed. User confirmed the dashboard opens | Pass | Test QR codes on the DWIN screens should now work on any network (camera / Google Lens); phone scan not yet confirmed | |
+| 2026-12-15 | M4.9 | Simple owners' dashboard (mockup approved): machine status, today's sales / orders / water / refunds (IST day), latest 50 paid orders, today's CSV, Retry refund on failed refunds. No login: refund route allows only REFUND_FAILED retries (403 otherwise). 40/40 tests (3 new). Checked in Edge at 1280 and 500 px wide. Deployed to the droplet (image 0.2.0, admin password removed): `/dashboard` 200 on the droplet | Pass | Not reachable from the internet until the DigitalOcean Cloud Firewall allows TCP 3000 | |
+| 2026-12-15 | M1.2, D5 | Demo server deployed to DigitalOcean droplet 168.144.178.223 (shared with Ri-Gas dev; project `water`, container `water-demo`, `cloud/deploy/compose.water-demo.yml`). On the droplet: `/health` OK, QR pay page 200, admin 401 without password. Ri-Gas containers untouched. QRs regenerated for `http://168.144.178.223:3000` and decoded OK | Open | From the internet port 3000 is blocked by the DigitalOcean Cloud Firewall until a rule allows inbound TCP 3000. Control port 3001 bound to 127.0.0.1 (not public). First start failed: 256 MB too small (demo uses ~390 MB); limit now 512 MB. Data is in memory: lost on restart | |
+| 2026-12-15 | M1.2 | Scanning the test QR on a phone without USB gave "This site can't be reached" (`127.0.0.1` is the phone itself). QRs regenerated for the PC's LAN address `http://192.168.1.18:3000` (`QR_BASE_URL`); decoded OK; page loads via the LAN address on the PC. Firewall: Node.js already allowed inbound (Public profile) | Open | Waiting for a phone scan over Wi-Fi. Phone must be on the same Wi-Fi as the PC, not mobile data. If the PC's IP changes, rerun gen-qr.js + render.ps1 | |
+| 2026-12-15 | M1.1 | Removed the Service login and Service screens (pages 10, 11) for now, with the hidden service corner, VPs `0x1300`–`0x1400` and keys `0x0030`–`0x0042`. 10 pages re-rendered; Welcome touch area is now the whole screen | Pass | Service screens can come back later (technician tools) | |
+| 2026-12-15 | M1.2 | DWIN QR pages 3–5 now hold test QRs (`dwin/design/gen-qr.js`) that open the demo server's simulated UPI page `/sim/upi/qr/<ml>`. Decoded all three from the 24-bit BMP backgrounds (jsQR): correct URLs. Simulated pay for 250 ml → order Dispensing → Done 250 ml | Pass | Web link, not a UPI code: scan with the camera / Google Lens, not a UPI app. Default address `http://127.0.0.1:3000` works only on the USB phone (adb reverse); set `QR_BASE_URL` for Wi-Fi phones. Not yet scanned with a phone | |
 | 2026-12-15 | M1.1 | DWIN screens for DMG10600C070_03WTC (1024x600): 12 pages rendered from `dwin/design/spec.js` (backgrounds 24-bit BMP 1024x600, previews, control overlays, network icons, progress bar); layout sheet `dwin/DWIN_LAYOUT.md`; ARCHITECTURE §7 and §10.1 updated | Pass | Reviewed as images only; not yet loaded on the display. English only (decided); no helpline line (decided) | |
 | 2026-12-15 | M5.3, M4.11 | Machine offline (demo server, new `POST /power/off` / `/power/on` on the control port; simulator drops MQTT so the broker sends its last will). Off → `/api/machine` online=false; new order → 409 `machine_offline`; on → online again and orders accepted. Power cut while dispensing 1000 ml → order stays Dispensing until T_max (150 s), then Refunded, reason NO_RESULT. Server: 37/37 tests | Pass | First run found a simulator bug (it published `done` after the power cut and crashed); fixed. App's offline screen on the phone not yet checked: the app talks to the demo on port 3000, which was an older copy without the power controls | |
 | 2026-12-15 | M5.3 | Satvam logo on the app Home screen (`assets/logo.png`, cropped from `docs/Satvam Logo.png`; white rounded panel so it reads in dark mode too). Seen on phone (realme 8i) via Metro reload | Pass | App launcher icon and splash screen still the Expo default: changing them needs a native rebuild | |

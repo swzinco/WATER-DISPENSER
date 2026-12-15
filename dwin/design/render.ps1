@@ -39,7 +39,7 @@ function ToBmp24([string]$png, [string]$bmp, [int]$w = 0, [int]$h = 0) {
 
 # Page ids and names come from spec.js (kept in step by hand: id -> name).
 $pages = [ordered]@{ 0 = 'starting'; 1 = 'welcome'; 2 = 'choose'; 3 = 'qr_250'; 4 = 'qr_500'; 5 = 'qr_1000'; 6 = 'dispensing';
-  7 = 'thank_you'; 8 = 'problem'; 9 = 'out_of_service'; 10 = 'service_login'; 11 = 'service' }
+  7 = 'thank_you'; 8 = 'problem'; 9 = 'out_of_service' }
 
 $tmp = Join-Path $out 'tmp.png'
 foreach ($id in $pages.Keys) {

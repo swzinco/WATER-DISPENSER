@@ -4,6 +4,13 @@ import { loadConfig } from '../src/config.js';
 
 const base = { DATABASE_URL: 'postgres://x', MQTT_URL: 'mqtt://x', ADMIN_USER: 'a', ADMIN_PASSWORD: 'aaaaaaaaaaaa' };
 
+test('dashboard login: both settings or neither', () => {
+  const { ADMIN_USER: _u, ADMIN_PASSWORD: _p, ...open } = base;
+  assert.equal(loadConfig(open).env.ADMIN_USER, undefined);
+  assert.throws(() => loadConfig({ ...open, ADMIN_USER: 'a' }), /set both/);
+  assert.throws(() => loadConfig({ ...open, ADMIN_PASSWORD: 'aaaaaaaaaaaa' }), /set both/);
+});
+
 test('payment mode defaults to mock and needs no Razorpay keys', () => {
   assert.deepEqual(loadConfig(base).payments, { mode: 'mock' });
 });

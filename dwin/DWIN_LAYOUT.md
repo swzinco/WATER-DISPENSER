@@ -20,8 +20,8 @@ Re-render after a change: `powershell -ExecutionPolicy Bypass -File dwin\design\
 - Text controls are left-aligned in DGUS. The ESP32 centres the problem / out-of-service text by padding with spaces (use a fixed-width ASCII font).
 - Live values use the DWIN font in navy `#2B2D6F` (problem text: amber `#A45F00`) with a transparent background; the boxes behind them are in the background image.
 - Progress bar: the empty track is in the Dispensing background; show VP `0x1100` (0-100 %) over it with `icons/bar_full.bmp`.
-- Page 1 (Welcome): one touch area for key `0x0020` covers the screen except the hidden service corner (top-left 120x120, key `0x0030`). The overlay image does not outline the large area.
-- The QR pages hold a **placeholder** QR (plain text, not a payment QR). Replace it with the Razorpay static QR images in M4.10.
+- Page 1 (Welcome): one touch area for key `0x0020` covers the whole screen. The overlay image does not outline it.
+- The QR pages hold a **test** QR that opens the demo server's simulated UPI page (`/sim/upi/qr/<ml>`, no real money). The address is set by `QR_BASE_URL` in `design/gen-qr.js`. Replace with the Razorpay static QR images in M4.10.
 
 ## Pages
 
@@ -37,8 +37,6 @@ Re-render after a change: `powershell -ExecutionPolicy Bypass -File dwin\design\
 | 7 | `07_thank_you` | Thank you | Shown for 5 s after done, then Welcome. |
 | 8 | `08_problem` | Problem with your order | Dispense failed (NO_FLOW, timeout, low water mid-fill). Shown for 10 s, then Welcome. |
 | 9 | `09_out_of_service` | Out of service | No network, tank empty or maintenance. Leaves on its own when the cause clears. |
-| 10 | `10_service_login` | Service login | Technician PIN. The ESP32 checks the PIN; wrong PIN or 30 s idle: back to the previous screen. |
-| 11 | `11_service` | Service | Technician screen: machine state and a test dispense. |
 
 ## Controls per page
 
@@ -51,9 +49,7 @@ No controls: background only.
 | Control | DGUS type | VP / key code | x | y | w | h | Detail |
 |---|---|---|---|---|---|---|---|
 | Network icon (0 = offline, 1-4 bars) | Variable icon | VP `0x1108` | 948 | 22 | 56 | 40 | sample: 4 |
-| Hidden service corner (top-left) | Basic touch, Return key code | VP `0x1000` = `0x0030` | 0 | 0 | 120 | 120 |  |
-| Touch anywhere to start (all of the screen except the service corner) | Basic touch, Return key code | VP `0x1000` = `0x0020` | 120 | 0 | 904 | 600 |  |
-| Touch to start (strip below the service corner) | Basic touch, Return key code | VP `0x1000` = `0x0020` | 0 | 120 | 120 | 480 |  |
+| Touch anywhere to start (whole screen) | Basic touch, Return key code | VP `0x1000` = `0x0020` | 0 | 0 | 1024 | 600 |  |
 
 ### 2 Choose water
 
@@ -112,27 +108,6 @@ No controls: background only.
 | Control | DGUS type | VP / key code | x | y | w | h | Detail |
 |---|---|---|---|---|---|---|---|
 | Reason, written by the ESP32 | Text display (ASCII) | VP `0x1210` | 162 | 318 | 700 | 60 | 40 bytes, font ~28 px, sample: No network connection |
-| Hidden service corner (top-left) | Basic touch, Return key code | VP `0x1000` = `0x0030` | 0 | 0 | 120 | 120 |  |
-
-### 10 Service login
-
-| Control | DGUS type | VP / key code | x | y | w | h | Detail |
-|---|---|---|---|---|---|---|---|
-| PIN (numeric keypad, 4 digits) | Data input (numeric keypad) | VP `0x1400` | 362 | 220 | 300 | 80 | 4 digits, font ~48 px |
-| Back | Basic touch, Return key code | VP `0x1000` = `0x0042` | 24 | 506 | 200 | 72 |  |
-
-### 11 Service
-
-| Control | DGUS type | VP / key code | x | y | w | h | Detail |
-|---|---|---|---|---|---|---|---|
-| Signal, dBm (negative) | Data variable display (int16) | VP `0x1300` | 72 | 186 | 260 | 56 | 4 digits, font ~40 px, left-aligned, sample: -71 |
-| Network state | Text display (ASCII) | VP `0x1310` | 382 | 186 | 260 | 56 | 16 bytes, font ~32 px, left-aligned, sample: MQTT_OK |
-| Firmware version | Text display (ASCII) | VP `0x1320` | 692 | 186 | 260 | 56 | 16 bytes, font ~32 px, left-aligned, sample: esp32 1.0.0 |
-| Tank | Text display (ASCII) | VP `0x1330` | 72 | 346 | 260 | 56 | 16 bytes, font ~32 px, left-aligned, sample: OK |
-| Flow sensor pulses per litre | Data variable display (int16) | VP `0x1302` | 382 | 346 | 260 | 56 | 5 digits, font ~40 px, left-aligned, sample: 450 |
-| Orders today | Data variable display (int16) | VP `0x1304` | 692 | 346 | 260 | 56 | 4 digits, font ~40 px, left-aligned, sample: 17 |
-| Test 100 ml | Basic touch, Return key code | VP `0x1000` = `0x0040` | 560 | 506 | 240 | 72 |  |
-| Exit | Basic touch, Return key code | VP `0x1000` = `0x0042` | 824 | 506 | 176 | 72 |  |
 
 ## All VP addresses
 
@@ -146,13 +121,6 @@ No controls: background only.
 | `0x1108` | network |
 | `0x1200` | problemText |
 | `0x1210` | outOfServiceText |
-| `0x1300` | serviceRssi |
-| `0x1302` | servicePulsesPerLitre |
-| `0x1304` | serviceOrdersToday |
-| `0x1310` | serviceNetState |
-| `0x1320` | serviceFirmware |
-| `0x1330` | serviceTank |
-| `0x1400` | servicePin |
 
 ## All key codes (written to VP `0x1000`)
 
@@ -163,6 +131,3 @@ No controls: background only.
 | `0x0003` | ml1000 |
 | `0x0010` | back |
 | `0x0020` | start |
-| `0x0030` | serviceCorner |
-| `0x0040` | testDispense |
-| `0x0042` | serviceExit |

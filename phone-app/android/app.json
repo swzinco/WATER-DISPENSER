@@ -17,7 +17,7 @@
       "./plugins/withNetworkSecurity"
     ],
     "extra": {
-      "apiBaseUrl": "http://127.0.0.1:3000",
+      "apiBaseUrl": "http://168.144.178.223:3000",
       "deviceId": "WD001"
     }
   }

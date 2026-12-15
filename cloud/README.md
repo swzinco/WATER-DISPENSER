@@ -13,7 +13,8 @@ src/
   devices/messages.ts   MQTT topics and payload formats
   payments/razorpay.ts  Razorpay API (orders, refunds, QR codes), webhook signature
   payments/webhook.ts   POST /webhooks/razorpay
-  http/app.ts           phone app API, admin page
+  http/app.ts           phone app API, routes
+  http/dashboard.ts     owners' dashboard (/dashboard)
 migrations/             SQL schema (node-pg-migrate)
 scripts/                dev MQTT broker, machine simulator, QR code creation
 test/                   lifecycle, HTTP/webhook and end-to-end tests
@@ -34,9 +35,9 @@ test/                   lifecycle, HTTP/webhook and end-to-end tests
 | GET | `/sim/upi/qr/:ml` | Testing | `PAYMENT_MODE=mock` only. Simulated UPI payment page: Google Pay / PhonePe / Paytm / Other UPI app, Simulate failed payment, Cancel |
 | POST | `/sim/upi/qr/:ml/pay` | Testing | `PAYMENT_MODE=mock` only. Records a QR payment for that volume, like a real `qr_code.credited` |
 | GET | `/sim/qr-orders?since=` | Testing | `PAYMENT_MODE=mock` only. `{now, orders}`: QR orders created after `since` (the machine page polls this) |
-| GET | `/admin` | Operator | basic auth; orders, machine state, Refund button |
-| GET | `/admin/orders` | Operator | JSON, `?status=` filter |
-| POST | `/admin/orders/:id/refund` | Operator | refund a DONE / PARTIAL / REFUND_FAILED order |
+| GET | `/dashboard` | Owners | machine status, today's numbers (IST day), latest 50 paid orders; reloads every 15 s. `/` and `/admin` redirect here |
+| GET | `/dashboard/orders.csv` | Owners | today's paid orders as CSV |
+| POST | `/dashboard/orders/:id/refund` | Owners | no login: retry a REFUND_FAILED refund only. With login (`ADMIN_USER` + `ADMIN_PASSWORD`, basic auth): also refund a DONE / PARTIAL order |
 | GET | `/health`, `/ready` | Monitoring | `/ready` also checks the database |
 
 Errors return `{status: "<code>"}`. Examples: `400 invalid_request`, `404 unknown_order`, `409 machine_offline`, `502 payment_gateway_error`.
@@ -62,7 +63,7 @@ The rules are implemented in `src/orders/service.ts` and covered by `test/orders
 - A failure with less than 50% dispensed is refunded in full. Otherwise it is marked `PARTIAL` with no refund (decision D3, set by `PARTIAL_REFUND_THRESHOLD`).
 - Payment while the machine is offline, a wrong amount, or more than 180 s in the queue means a full refund.
 - Duplicate webhooks (same event id or same payment id) are ignored.
-- A failed refund call is retried 5 times (30 s, 60 s, …), then the order is marked `REFUND_FAILED` and appears in red on the admin page.
+- A failed refund call is retried 5 times (30 s, 60 s, …), then the order is marked `REFUND_FAILED` and appears in red on the dashboard with a Retry refund button.
 
 ## Run it locally
 
@@ -79,7 +80,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT, INSERT
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO water_app;
 ```
 
-**2. Settings.** Copy `.env.example` to `.env` and fill in the database URLs, Razorpay **test** keys and admin password.
+**2. Settings.** Copy `.env.example` to `.env` and fill in the database URLs, Razorpay **test** keys and, for a dashboard login, `ADMIN_USER` / `ADMIN_PASSWORD` (leave both out for no login).
 
 **3. Install and create tables:**
 
@@ -96,13 +97,15 @@ npm run dev           # the server on http://localhost:3000
 npm run sim           # a fake machine; type ok / fail / partial / noack / busy to change its behaviour
 ```
 
-Open http://localhost:3000/admin. The machine should show as online.
+Open http://localhost:3000/dashboard. The machine should show as online.
 
 **5. Receive Razorpay webhooks on your PC.** Expose port 3000 with a tunnel (for example `ngrok http 3000` or `cloudflared tunnel --url http://localhost:3000`). Then in Razorpay Dashboard (Test mode) → Webhooks, add `https://<tunnel>/webhooks/razorpay` with the four events above and the secret from `.env`.
 
 **6. QR codes** (once per mode): `npm run qr:create` prints the `QR_ID_*` lines for `.env` and the image URLs. Download the images for the DWIN QR pages (task M4.10).
 
-**Demo mode** (no PostgreSQL, Razorpay account or machine needed): `npm run demo` runs the API on 3000 with an in-memory database, a fake Razorpay, a broker and a simulated machine. Use it to try the phone app. A control port on 3001 stands in for payments: `curl -X POST localhost:3001/pay` pays the newest app order, `/qr/500` simulates a QR payment, `/mode/fail` changes the machine's behaviour, and `/power/off` / `/power/on` simulate a power cut (the broker sends the machine's last will, so it shows offline). To run a second copy next to one already running, set `DEMO_API_PORT`, `DEMO_CONTROL_PORT` and `DEMO_MQTT_PORT`. The simulated machine screen with the dummy QR is at `http://localhost:3000/sim/machine` (see Payment modes). The admin login is `demo` / `demo-password`. Nothing is saved.
+**Demo mode** (no PostgreSQL, Razorpay account or machine needed): `npm run demo` runs the API on 3000 with an in-memory database, a fake Razorpay, a broker and a simulated machine. Use it to try the phone app. A control port on 3001 stands in for payments: `curl -X POST localhost:3001/pay` pays the newest app order, `/qr/500` simulates a QR payment, `/mode/fail` changes the machine's behaviour, and `/power/off` / `/power/on` simulate a power cut (the broker sends the machine's last will, so it shows offline). To run a second copy next to one already running, set `DEMO_API_PORT`, `DEMO_CONTROL_PORT` and `DEMO_MQTT_PORT`. The simulated machine screen with the dummy QR is at `http://localhost:3000/sim/machine` (see Payment modes). The dashboard is at `http://localhost:3000/dashboard`, with no login unless `DEMO_ADMIN_PASSWORD` is set. Nothing is saved.
+
+**Demo on the dev droplet** (168.144.178.223, shared with Ri-Gas; own project `water`): `deploy/compose.water-demo.yml` + `deploy/Dockerfile.demo`. Upload `cloud/` (without `node_modules`, `.env`) to `/opt/water/cloud`, copy the compose file to `/opt/water`, (optional, for a dashboard login) put `DEMO_ADMIN_PASSWORD=<random>` in `/opt/water/.env`, then `cd /opt/water && docker compose -f compose.water-demo.yml up -d --build`. Port 3000 is public (the DigitalOcean Cloud Firewall must allow it); the demo control port 3001 is only on the droplet's 127.0.0.1 (use `ssh water-droplet curl -X POST localhost:3001/...`). Data is in memory and is lost when the container restarts.
 
 **Tests** need no database or broker; they use PGlite and an in-process broker:
 

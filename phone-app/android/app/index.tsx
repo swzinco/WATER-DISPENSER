@@ -15,6 +15,8 @@ export default function Home() {
   const machine = usePolling(api.machine, 10000);
   const [buying, setBuying] = useState<number | null>(null);
   const m = machine.data;
+  // The last answer can be old: while the server can't be reached, the machine's state is unknown.
+  const reachable = !machine.error;
 
   async function onBuy(ml: number) {
     setBuying(ml);
@@ -41,7 +43,7 @@ export default function Home() {
   return (
     <Screen onRefresh={machine.reload}>
       <Logo subtitle="Water Dispenser" />
-      <MachineStatus machine={m} loading={machine.loading} />
+      <MachineStatus machine={reachable ? m : undefined} loading={machine.loading} unreachable={!reachable} />
       {machine.error ? <Notice text={machine.error} /> : null}
 
       {(m?.products ?? []).map((p) => (
@@ -55,7 +57,7 @@ export default function Home() {
             label="Buy"
             onPress={() => onBuy(p.ml)}
             busy={buying === p.ml}
-            disabled={!m?.online || buying !== null}
+            disabled={!reachable || !m?.online || buying !== null}
           />
         </Card>
       ))}
@@ -70,12 +72,16 @@ export default function Home() {
   );
 }
 
-function MachineStatus({ machine, loading }: { machine?: Machine; loading: boolean }) {
+function MachineStatus({ machine, loading, unreachable }: { machine?: Machine; loading: boolean; unreachable: boolean }) {
   const { colors } = useTheme();
   let text = 'Checking the machine…';
   let color = colors.subtle;
   let bg = colors.disabled;
-  if (machine && !machine.online) {
+  if (unreachable) {
+    text = 'Machine status unknown: no connection. Ordering is paused.';
+    color = colors.warning;
+    bg = colors.warningSoft;
+  } else if (machine && !machine.online) {
     text = 'Machine offline. Ordering is paused.';
     color = colors.bad;
     bg = colors.badSoft;

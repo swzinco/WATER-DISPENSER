@@ -1,21 +1,22 @@
-// HTTP API, Razorpay webhook handling and the admin page.
+// HTTP API, Razorpay webhook handling and the owners' dashboard.
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { createApp } from '../src/http/app.js';
+import { startOfIstDay } from '../src/http/dashboard.js';
 import { DEVICE, logger, makeService } from './helpers.js';
 
 const SECRET = 'whsec_test';
 const ADMIN = { user: 'admin', password: 'admin-password-123' };
 const QR = new Map([['qr_250', 250], ['qr_500', 500], ['qr_1000', 1000]]);
 
-async function start(opts: { online?: boolean; mode?: 'mock' | 'razorpay' } = {}) {
+async function start(opts: { online?: boolean; mode?: 'mock' | 'razorpay'; login?: boolean } = {}) {
   const svc = await makeService(opts);
   const app = createApp({
     db: svc.db, orders: svc.orders, logger, deviceId: DEVICE,
     payments: opts.mode === 'mock' ? { mode: 'mock' } : { mode: 'razorpay', keyId: 'rzp_test_key', keySecret: 'secret', webhookSecret: SECRET },
-    qrCodes: QR, admin: ADMIN, orderRateLimit: 1000,
+    qrCodes: QR, admin: opts.login === false ? undefined : ADMIN, orderRateLimit: 1000, now: svc.clock.now,
   });
   const server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
@@ -158,26 +159,83 @@ test('refund.failed marks a refunded order REFUND_FAILED', async (t) => {
   assert.equal((await s.orders.getOrder(order!.id))!.status, 'REFUND_FAILED');
 });
 
-test('admin needs the password; it lists orders and can refund', async (t) => {
+test('dashboard with login: needs the password; shows orders and can refund', async (t) => {
   const s = await start();
   t.after(s.stop);
-  assert.equal((await fetch(`${s.base}/admin`)).status, 401);
-  assert.equal((await fetch(`${s.base}/admin`, { headers: basic('admin', 'wrong-password-xx') })).status, 401);
+  assert.equal((await fetch(`${s.base}/dashboard`)).status, 401);
+  assert.equal((await fetch(`${s.base}/dashboard`, { headers: basic('admin', 'wrong-password-xx') })).status, 401);
+  const old = await fetch(`${s.base}/admin`, { redirect: 'manual' });
+  assert.equal(old.status, 302);
+  assert.equal(old.headers.get('location'), '/dashboard');
 
   const order = await s.orders.recordQrPayment({ deviceId: DEVICE, ml: 500, amountPaise: 500, paymentId: 'pay_ad' });
   await s.orders.onDeviceEvent(DEVICE, { type: 'done', orderId: order.id, ml: 500 });
 
-  const page = await fetch(`${s.base}/admin`, { headers: basic(ADMIN.user, ADMIN.password) });
+  const page = await fetch(`${s.base}/dashboard`, { headers: basic(ADMIN.user, ADMIN.password) });
   assert.equal(page.status, 200);
+  assert.doesNotMatch(page.headers.get('content-security-policy') ?? '', /upgrade-insecure-requests/);
   const html = await page.text();
   assert.match(html, new RegExp(order.id));
+  assert.match(html, />Done</);
   assert.match(html, />Refund</);
 
-  const res = await fetch(`${s.base}/admin/orders/${order.id}/refund`, {
+  const res = await fetch(`${s.base}/dashboard/orders/${order.id}/refund`, {
     method: 'POST', headers: { ...basic(ADMIN.user, ADMIN.password), Accept: 'application/json' },
   });
   assert.equal(res.status, 200);
   assert.equal(((await res.json()) as any).status, 'REFUNDED');
+});
+
+test('open dashboard (no login): today\'s numbers, CSV, and only failed refunds can be retried', async (t) => {
+  const s = await start({ login: false, online: false });
+  t.after(s.stop);
+  // Machine offline: the QR payment is refunded, then the refund fails.
+  await webhook(s.base, qrCredited('qr_250', 'pay_o1', 300), { eventId: 'evt_o0' });
+  const [failed] = await s.orders.listOrders();
+  await webhook(s.base, {
+    event: 'refund.failed', payload: { refund: { entity: { id: failed!.refund_id, payment_id: 'pay_o1' } } },
+  }, { eventId: 'evt_o1' });
+  assert.equal((await s.orders.getOrder(failed!.id))!.status, 'REFUND_FAILED');
+  // A finished order.
+  await s.orders.onDeviceStatus(DEVICE, { online: true, state: 'IDLE', rssi: -71 });
+  const done = await s.orders.recordQrPayment({ deviceId: DEVICE, ml: 1000, amountPaise: 1000, paymentId: 'pay_o2' });
+  await s.orders.onDeviceEvent(DEVICE, { type: 'done', orderId: done.id, ml: 1000 });
+
+  const page = await fetch(`${s.base}/dashboard`);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /Machine WD001 online/);
+  assert.match(html, /good \(-71 dBm\)/);
+  assert.match(html, /<div>Sales<\/div><strong>₹13<\/strong>/);
+  assert.match(html, /<div>Orders<\/div><strong>2<\/strong>/);
+  assert.match(html, /<div>Water dispensed<\/div><strong>1 L<\/strong>/);
+  assert.match(html, /<div>Refunds<\/div><strong>1 · ₹3<\/strong>/);
+  assert.match(html, />Retry refund</);
+  assert.doesNotMatch(html, />Refund</);
+  assert.equal((await fetch(`${s.base}/dashboard/logo.png`)).headers.get('content-type'), 'image/png');
+
+  const csv = await fetch(`${s.base}/dashboard/orders.csv`);
+  assert.equal(csv.status, 200);
+  assert.match(csv.headers.get('content-type') ?? '', /text\/csv/);
+  const lines = (await csv.text()).trim().split('\r\n');
+  assert.equal(lines.length, 3);
+  assert.match(lines[0]!, /^paid_at_ist,order_id,paid_by,ml,amount_rupees,status/);
+  assert.ok(lines.some((l) => l.includes(done.id) && l.includes(',10.00,DONE,1000,')));
+
+  const json = { Accept: 'application/json' };
+  const refused = await fetch(`${s.base}/dashboard/orders/${done.id}/refund`, { method: 'POST', headers: json });
+  assert.equal(refused.status, 403);
+  assert.equal((await s.orders.getOrder(done.id))!.status, 'DONE');
+  const retried = await fetch(`${s.base}/dashboard/orders/${failed!.id}/refund`, { method: 'POST', headers: json });
+  assert.equal(retried.status, 200);
+  assert.notEqual(((await retried.json()) as any).status, 'REFUND_FAILED');
+});
+
+test('the dashboard day starts at midnight India time', () => {
+  // 15 Dec 2026 00:10 IST = 14 Dec 18:40 UTC; the day started 14 Dec 18:30 UTC.
+  assert.equal(startOfIstDay(new Date('2026-12-14T18:40:00Z')).toISOString(), '2026-12-14T18:30:00.000Z');
+  // 14 Dec 2026 23:50 IST = 14 Dec 18:20 UTC; that day started 13 Dec 18:30 UTC.
+  assert.equal(startOfIstDay(new Date('2026-12-14T18:20:00Z')).toISOString(), '2026-12-13T18:30:00.000Z');
 });
 
 // ---- Simulated payments (PAYMENT_MODE=mock)

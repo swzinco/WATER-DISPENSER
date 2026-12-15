@@ -1,7 +1,8 @@
 // npm run demo: the whole server with no PostgreSQL, no Razorpay account and no machine.
 // For trying the phone app. Nothing is saved: data is lost when it stops.
 //
-//   API + admin   http://localhost:3000        (admin: demo / demo-password)
+//   API           http://localhost:3000
+//   Dashboard     http://localhost:3000/dashboard   (no login; set DEMO_ADMIN_PASSWORD for a login as user 'demo')
 //   Machine screen http://localhost:3000/sim/machine   simulated DWIN screen with a dummy QR per volume;
 //                 scan it with a phone camera to open the test UPI payment page (SIM_PUBLIC_URL to change the address)
 //   MQTT broker   mqtt://127.0.0.1:1883        a simulated machine WD001 is connected
@@ -28,6 +29,8 @@ const DEVICE = 'WD001';
 const API_PORT = Number(process.env.DEMO_API_PORT) || 3000;
 const CONTROL_PORT = Number(process.env.DEMO_CONTROL_PORT) || 3001;
 const MQTT_PORT = Number(process.env.DEMO_MQTT_PORT) || 1883;
+// Dashboard login: none unless DEMO_ADMIN_PASSWORD is set (no login decided for now, 2026-12-15).
+const ADMIN_PASSWORD = process.env.DEMO_ADMIN_PASSWORD;
 const logger = pino({ level: 'info', transport: undefined });
 
 const broker = await Aedes.createBroker();
@@ -43,9 +46,9 @@ bridge = connectBridge({ url, deviceIds: [DEVICE], orders, logger });
 
 createApp({
   db, orders, logger, deviceId: DEVICE, payments: { mode: 'mock' },
-  qrCodes: new Map(), admin: { user: 'demo', password: 'demo-password' },
+  qrCodes: new Map(), admin: ADMIN_PASSWORD ? { user: 'demo', password: ADMIN_PASSWORD } : undefined,
   simPublicUrl: process.env.SIM_PUBLIC_URL || undefined,
-}).listen(API_PORT, () => logger.info(`API on http://localhost:${API_PORT}  (admin: demo / demo-password), machine screen on http://localhost:${API_PORT}/sim/machine`));
+}).listen(API_PORT, () => logger.info(`API on http://localhost:${API_PORT}, dashboard on http://localhost:${API_PORT}/dashboard (${ADMIN_PASSWORD ? 'login: demo' : 'no login'}), machine screen on http://localhost:${API_PORT}/sim/machine`));
 
 // A slow-ish machine so the Dispensing screen is visible: 100 ml per second.
 const startSim = () => startSimulator({ url, deviceId: DEVICE, msPer100ml: 1000, log: (l) => logger.info(`[machine] ${l}`) });

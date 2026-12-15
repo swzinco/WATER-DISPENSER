@@ -11,7 +11,6 @@ const kindText = {
   text: 'Text display (ASCII)',
   icon: 'Variable icon',
   bar: 'Progress bar (int16 0-100)',
-  input: 'Data input (numeric keypad)',
 };
 
 const L = [];
@@ -37,8 +36,8 @@ L.push('- Every touch area writes its key code to VP `0x1000` with auto-upload o
 L.push('- Text controls are left-aligned in DGUS. The ESP32 centres the problem / out-of-service text by padding with spaces (use a fixed-width ASCII font).');
 L.push('- Live values use the DWIN font in navy `#2B2D6F` (problem text: amber `#A45F00`) with a transparent background; the boxes behind them are in the background image.');
 L.push('- Progress bar: the empty track is in the Dispensing background; show VP `0x1100` (0-100 %) over it with `icons/bar_full.bmp`.');
-L.push('- Page 1 (Welcome): one touch area for key `0x0020` covers the screen except the hidden service corner (top-left 120x120, key `0x0030`). The overlay image does not outline the large area.');
-L.push('- The QR pages hold a **placeholder** QR (plain text, not a payment QR). Replace it with the Razorpay static QR images in M4.10.');
+L.push('- Page 1 (Welcome): one touch area for key `0x0020` covers the whole screen. The overlay image does not outline it.');
+L.push('- The QR pages hold a **test** QR that opens the demo server\'s simulated UPI page (`/sim/upi/qr/<ml>`, no real money). The address is set by `QR_BASE_URL` in `design/gen-qr.js`. Replace with the Razorpay static QR images in M4.10.');
 L.push('');
 L.push('## Pages');
 L.push('');

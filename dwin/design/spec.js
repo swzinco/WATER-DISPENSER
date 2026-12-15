@@ -8,7 +8,6 @@
 //   text  - Text display (ASCII), `bytes` long
 //   icon  - Variable icon (value -> icon index)
 //   bar   - progress bar driven by an int16 0..100 (see DWIN_LAYOUT.md)
-//   input - Data input (numeric keypad), auto-upload on
 (function (root) {
   const SPEC = {
     screen: { model: 'DMG10600C070_03WTC', width: 1024, height: 600 },
@@ -23,13 +22,6 @@
       network: 0x1108,
       problemText: 0x1200,
       outOfServiceText: 0x1210,
-      serviceRssi: 0x1300,
-      servicePulsesPerLitre: 0x1302,
-      serviceOrdersToday: 0x1304,
-      serviceNetState: 0x1310,
-      serviceFirmware: 0x1320,
-      serviceTank: 0x1330,
-      servicePin: 0x1400,
     },
 
     // Return key codes written to VP 0x1000.
@@ -39,9 +31,6 @@
       ml1000: 0x0003,
       back: 0x0010,
       start: 0x0020,
-      serviceCorner: 0x0030, // hidden; the ESP32 opens Service login after 5 taps within 3 s
-      testDispense: 0x0040,
-      serviceExit: 0x0042,
     },
 
     // Network icon (Variable icon on VP 0x1108): value -> image in icons/.
@@ -58,9 +47,7 @@
         purpose: 'Idle screen. Any touch opens Choose water.',
         controls: [
           { kind: 'icon', vp: 'network', rect: [948, 22, 56, 40], label: 'Network icon (0 = offline, 1-4 bars)', sample: 4 },
-          { kind: 'key', key: 'serviceCorner', rect: [0, 0, 120, 120], label: 'Hidden service corner (top-left)' },
-          { kind: 'key', key: 'start', rect: [120, 0, 904, 600], label: 'Touch anywhere to start (all of the screen except the service corner)', hidden: true },
-          { kind: 'key', key: 'start', rect: [0, 120, 120, 480], label: 'Touch to start (strip below the service corner)', hidden: true },
+          { kind: 'key', key: 'start', rect: [0, 0, 1024, 600], label: 'Touch anywhere to start (whole screen)', hidden: true },
         ],
       },
       {
@@ -109,29 +96,6 @@
         purpose: 'No network, tank empty or maintenance. Leaves on its own when the cause clears.',
         controls: [
           { kind: 'text', vp: 'outOfServiceText', bytes: 40, rect: [162, 318, 700, 60], font: 28, label: 'Reason, written by the ESP32', sample: 'No network connection' },
-          { kind: 'key', key: 'serviceCorner', rect: [0, 0, 120, 120], label: 'Hidden service corner (top-left)' },
-        ],
-      },
-      {
-        id: 10, name: 'service_login', title: 'Service login',
-        purpose: 'Technician PIN. The ESP32 checks the PIN; wrong PIN or 30 s idle: back to the previous screen.',
-        controls: [
-          { kind: 'input', vp: 'servicePin', rect: [362, 220, 300, 80], digits: 4, font: 48, label: 'PIN (numeric keypad, 4 digits)', sample: null },
-          { kind: 'key', key: 'serviceExit', rect: [24, 506, 200, 72], label: 'Back' },
-        ],
-      },
-      {
-        id: 11, name: 'service', title: 'Service',
-        purpose: 'Technician screen: machine state and a test dispense.',
-        controls: [
-          { kind: 'int', vp: 'serviceRssi', rect: [72, 186, 260, 56], digits: 4, font: 40, align: 'left', label: 'Signal, dBm (negative)', sample: -71 },
-          { kind: 'text', vp: 'serviceNetState', bytes: 16, align: 'left', rect: [382, 186, 260, 56], font: 32, label: 'Network state', sample: 'MQTT_OK' },
-          { kind: 'text', vp: 'serviceFirmware', bytes: 16, align: 'left', rect: [692, 186, 260, 56], font: 32, label: 'Firmware version', sample: 'esp32 1.0.0' },
-          { kind: 'text', vp: 'serviceTank', bytes: 16, align: 'left', rect: [72, 346, 260, 56], font: 32, label: 'Tank', sample: 'OK' },
-          { kind: 'int', vp: 'servicePulsesPerLitre', rect: [382, 346, 260, 56], digits: 5, font: 40, align: 'left', label: 'Flow sensor pulses per litre', sample: 450 },
-          { kind: 'int', vp: 'serviceOrdersToday', rect: [692, 346, 260, 56], digits: 4, font: 40, align: 'left', label: 'Orders today', sample: 17 },
-          { kind: 'key', key: 'testDispense', rect: [560, 506, 240, 72], label: 'Test 100 ml' },
-          { kind: 'key', key: 'serviceExit', rect: [824, 506, 176, 72], label: 'Exit' },
         ],
       },
     ],

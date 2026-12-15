@@ -55,10 +55,11 @@ async function main() {
     deviceId: env.DEVICE_ID,
     payments: pay,
     qrCodes: config.qrCodes,
-    admin: { user: env.ADMIN_USER, password: env.ADMIN_PASSWORD },
+    admin: env.ADMIN_USER && env.ADMIN_PASSWORD ? { user: env.ADMIN_USER, password: env.ADMIN_PASSWORD } : undefined,
     trustProxy: env.TRUST_PROXY,
     simPublicUrl: env.SIM_PUBLIC_URL,
   });
+  if (!env.ADMIN_USER) logger.warn('dashboard has no login (ADMIN_USER / ADMIN_PASSWORD not set): anyone who can reach /dashboard can see it');
   const server = app.listen(env.PORT, () => logger.info({ port: env.PORT }, 'water cloud listening'));
 
   const timer = setInterval(() => {

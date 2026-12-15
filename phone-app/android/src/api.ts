@@ -4,8 +4,9 @@ import Constants from 'expo-constants';
 
 const extra = (Constants.expoConfig?.extra ?? {}) as { apiBaseUrl?: string; deviceId?: string };
 
-// Default: a server on this PC reached from the phone through `adb reverse tcp:3000 tcp:3000`.
-// EXPO_PUBLIC_API_BASE_URL (set when starting Metro) overrides it without a rebuild.
+// Default: app.json extra.apiBaseUrl, the demo server on the dev droplet (works on any network).
+// EXPO_PUBLIC_API_BASE_URL (set when starting Metro) overrides it without a rebuild, e.g.
+// http://127.0.0.1:3000 for a server on this PC reached through `adb reverse tcp:3000 tcp:3000`.
 // Release builds need HTTPS (plugins/withNetworkSecurity.js).
 export const API_BASE_URL: string =
   process.env.EXPO_PUBLIC_API_BASE_URL || extra.apiBaseUrl || 'http://127.0.0.1:3000';

@@ -1,0 +1,30 @@
+# Water Dispenser demo server on the shared dev droplet (168.144.178.223, also runs Ri-Gas).
+# Own project, network and container: does not touch any Ri-Gas service.
+#
+#   cd /opt/water && docker compose -f compose.water-demo.yml up -d --build
+#
+# Dashboard: http://168.144.178.223:3000/dashboard, no login for now (decided 2026-12-15).
+# For a login, put DEMO_ADMIN_PASSWORD=<random> in /opt/water/.env (not in Git); user is 'demo'.
+name: water
+
+services:
+  demo:
+    image: water-cloud-demo:0.2.0
+    build:
+      context: ./cloud
+      dockerfile: deploy/Dockerfile.demo
+    container_name: water-demo
+    restart: unless-stopped
+    environment:
+      # Address the phone uses for the QR pay page (/sim/upi/qr/<ml>).
+      SIM_PUBLIC_URL: http://168.144.178.223:3000
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
+    ports:
+      - "3000:3000"            # public: app API, QR pay page, dashboard (DigitalOcean Cloud Firewall must allow TCP 3000)
+      - "127.0.0.1:3001:3001"  # demo control (/pay, /mode, /power): only from the droplet itself, e.g. over SSH
+    networks:
+      - water-net
+    mem_limit: 512m   # the demo uses ~390 MB (tsx + in-memory PGlite); 256m was killed at startup
+
+networks:
+  water-net:

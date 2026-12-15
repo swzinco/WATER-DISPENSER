@@ -1,0 +1,17 @@
+# Demo server image: simulated payments + simulated machine, in-memory (no PostgreSQL).
+# Build context: cloud/.  See deploy/compose.water-demo.yml.
+FROM node:24-bookworm-slim
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package.json package-lock.json ./
+# Dev dependencies are needed: the demo uses tsx, aedes (broker) and PGlite (in-memory database).
+RUN npm ci --include=dev --no-audit --no-fund && npm cache clean --force
+COPY tsconfig.json ./
+COPY src ./src
+COPY scripts ./scripts
+COPY test/helpers.ts ./test/helpers.ts
+COPY migrations ./migrations
+COPY public ./public
+USER node
+EXPOSE 3000 3001
+CMD ["node", "--import", "tsx", "scripts/demo-server.ts"]

@@ -1,6 +1,5 @@
 // The HTTP API: phone app endpoints, the Razorpay webhook (or, in mock mode, simulated payments)
-// and the admin page.
-import { timingSafeEqual } from 'node:crypto';
+// and the owners' dashboard.
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
@@ -11,10 +10,10 @@ import { PRODUCTS, productFor } from '../catalog.js';
 import type { PaymentSettings } from '../config.js';
 import type { Db } from '../db.js';
 import { AppError } from '../errors.js';
-import { publicOrder, type OrderService, type OrderStatus } from '../orders/service.js';
+import { publicOrder, type OrderService } from '../orders/service.js';
 import { mockPaymentId } from '../payments/mock.js';
 import { razorpayWebhook } from '../payments/webhook.js';
-import { adminPage } from './adminPage.js';
+import { dashboardRouter } from './dashboard.js';
 import { simRouter } from './sim.js';
 
 export type AppDeps = {
@@ -24,12 +23,15 @@ export type AppDeps = {
   deviceId: string;
   payments: PaymentSettings;
   qrCodes: Map<string, number>;
-  admin: { user: string; password: string };
+  /** Dashboard login (basic auth). Leave out for an open dashboard (no login, decided for now). */
+  admin?: { user: string; password: string };
   trustProxy?: number;
   /** Requests per minute per IP for order creation (tests raise it). */
   orderRateLimit?: number;
   /** Mock mode: base URL the dummy QR points phones at (default: the URL the machine page was opened with). */
   simPublicUrl?: string;
+  /** For tests: the current time (the dashboard's "today"). */
+  now?: () => Date;
 };
 
 const createOrderBody = z.object({
@@ -134,24 +136,9 @@ export function createApp(deps: AppDeps) {
   // Simulated machine screen and UPI payment pages (mock mode only).
   if (pay.mode === 'mock') app.use('/sim', simRouter({ orders: deps.orders, deviceId: deps.deviceId, publicUrl: deps.simPublicUrl }));
 
-  // ---- Admin (HTTP basic auth)
-  const admin = express.Router();
-  admin.use(basicAuth(deps.admin.user, deps.admin.password));
-  admin.get('/', async (req, res) => {
-    const status = typeof req.query.status === 'string' && req.query.status ? (req.query.status as OrderStatus) : undefined;
-    const [orders, machine] = await Promise.all([deps.orders.listOrders(200, status), deps.orders.getMachine(deps.deviceId)]);
-    res.type('html').send(adminPage(orders, machine, status));
-  });
-  admin.get('/orders', async (req, res) => {
-    const status = typeof req.query.status === 'string' ? (req.query.status as OrderStatus) : undefined;
-    res.json(await deps.orders.listOrders(200, status));
-  });
-  admin.post('/orders/:id/refund', express.urlencoded({ extended: false }), async (req, res) => {
-    const order = await deps.orders.refundManually(req.params.id as string);
-    if (req.accepts(['json', 'html']) === 'html') res.redirect(303, '/admin');
-    else res.json(order);
-  });
-  app.use('/admin', admin);
+  // ---- Owners' dashboard. /admin is its old address; / opens it too.
+  app.use('/dashboard', dashboardRouter({ db: deps.db, orders: deps.orders, deviceId: deps.deviceId, login: deps.admin, now: deps.now }));
+  app.get(['/', '/admin'], (_req, res) => res.redirect(302, '/dashboard'));
 
   app.use((_req, res) => {
     res.status(404).json({ status: 'not_found' });
@@ -167,14 +154,4 @@ export function createApp(deps: AppDeps) {
   });
 
   return app;
-}
-
-function basicAuth(user: string, password: string) {
-  const expected = Buffer.from(`${user}:${password}`);
-  return (req: Request, res: Response, next: NextFunction) => {
-    const header = req.get('authorization') ?? '';
-    const given = header.startsWith('Basic ') ? Buffer.from(header.slice(6), 'base64') : Buffer.alloc(0);
-    if (given.length === expected.length && timingSafeEqual(given, expected)) return next();
-    res.set('WWW-Authenticate', 'Basic realm="water-admin"').status(401).json({ status: 'unauthorized' });
-  };
 }
