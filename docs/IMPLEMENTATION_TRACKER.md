@@ -14,9 +14,8 @@ Task IDs are referenced in commits and test logs (for example, `M3.7`).
 
 | # | Milestone | Done when | Depends on | Owner | Start | Target | Status |
 |---|---|---|---|---|---|---|---|
-| 2026-12-15 | M5.3, M4.11 | Machine offline (demo server, new `POST /power/off` / `/power/on` on the control port; simulator drops MQTT so the broker sends its last will). Off → `/api/machine` online=false; new order → 409 `machine_offline`; on → online again and orders accepted. Power cut while dispensing 1000 ml → order stays Dispensing until T_max (150 s), then Refunded, reason NO_RESULT. Server: 37/37 tests | Pass | First run found a simulator bug (it published `done` after the power cut and crashed); fixed. App's offline screen on the phone not yet checked: the app talks to the demo on port 3000, which was an older copy without the power controls | |
 | P0 | Setup | Repo, tools and accounts are ready; interfaces are frozen | — | | | | Not started |
-| M1 | Machine screens | All DWIN screens navigate; QR page times out; dispense simulated | P0 | | | | Not started |
+| M1 | Machine screens | All DWIN screens navigate; QR page times out; dispense simulated | P0 | | 2026-12-15 | | In progress |
 | M2 | Dispensing | 250 / 500 / 1000 ml within ±5% over 10 runs each | P0, D2, D4 | | | | Not started |
 | M3 | Machine online | MQTT command from server dispenses over 4G and reports back | M1, M2, D5 | | | | Not started |
 | M4 | Payments | Test-mode payment dispenses; forced failure refunds | M3, D1, D3 | | 2026-12-15 | | In progress |
@@ -67,8 +66,8 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 
 | ID | Task | Depends on | Owner | Status | Done when |
 |---|---|---|---|---|---|
-| M1.1 | Design DGUS pages 0–7 (Welcome, Dashboard, QR×3, Dispensing, Thank you, Error) | P0.8 | | Not started | Pages load on the display |
-| M1.2 | Placeholder QR images on pages 2–4 (real ones in M4.10) | M1.1 | | Not started | Each QR page shows an image and its price |
+| M1.1 | Design DGUS pages 0–11 (Starting, Welcome, Choose, QR×3, Dispensing, Thank you, Problem, Out of service, Service login, Service) | P0.8 | | In progress | Pages load on the display. Background images, icons and layout done (`dwin/DWIN_LAYOUT.md`); DGUS project not built yet |
+| M1.2 | Placeholder QR images on pages 3–5 (real ones in M4.10) | M1.1 | | In progress | Each QR page shows an image and its price |
 | M1.3 | Touch return keys on VP `0x1000` (codes `0x0001`–`0x0003`, `0x0010`, `0x0020`) | M1.1 | | Not started | Key frames seen on the ESP32 serial log |
 | M1.4 | ESP32 `dwin` module: 5A A5 frame parser, page switch, write int / text VP | P0.2 | | Not started | Unit tested against sample frames |
 | M1.5 | ESP32 `app` state machine: WELCOME, DASHBOARD, QR_SHOWN (90 s), DISPENSING, THANK_YOU, ERROR, OUT_OF_SERVICE | M1.4 | | Not started | All transitions in ARCHITECTURE §10.1 work |
@@ -115,7 +114,7 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 | M4.7 | Refund service: rule from D3, call refund API, handle `refund.processed` / `refund.failed` | M4.6, D3 | | Done | Failed order shows REFUNDED |
 | M4.8 | Device simulator script (fake WD001 over MQTT, can succeed / fail / go silent) | M4.3 | | Done | Used in automated tests |
 | M4.9 | Admin page: order list, filter, manual refund (basic auth) | M4.4 | | Done | Operator can see and refund orders |
-| M4.10 | Load real QR images into DWIN pages 2–4 | M4.5, M1.2 | | Not started | Scanning each QR shows the right amount |
+| M4.10 | Load real QR images into DWIN pages 3–5 | M4.5, M1.2 | | Not started | Scanning each QR shows the right amount |
 | M4.11 | Test pass: payment → dispense; device fails → refund; device offline → refund; duplicate webhook | M4.1–M4.10 | | In progress | Logged |
 
 ### M5 — Android app
@@ -155,6 +154,8 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 
 | Date | Task ID | Test | Result (Pass / Fail) | Notes | Tester |
 |---|---|---|---|---|---|
+| 2026-12-15 | M1.1 | DWIN screens for DMG10600C070_03WTC (1024x600): 12 pages rendered from `dwin/design/spec.js` (backgrounds 24-bit BMP 1024x600, previews, control overlays, network icons, progress bar); layout sheet `dwin/DWIN_LAYOUT.md`; ARCHITECTURE §7 and §10.1 updated | Pass | Reviewed as images only; not yet loaded on the display. English only (decided); no helpline line (decided) | |
+| 2026-12-15 | M5.3, M4.11 | Machine offline (demo server, new `POST /power/off` / `/power/on` on the control port; simulator drops MQTT so the broker sends its last will). Off → `/api/machine` online=false; new order → 409 `machine_offline`; on → online again and orders accepted. Power cut while dispensing 1000 ml → order stays Dispensing until T_max (150 s), then Refunded, reason NO_RESULT. Server: 37/37 tests | Pass | First run found a simulator bug (it published `done` after the power cut and crashed); fixed. App's offline screen on the phone not yet checked: the app talks to the demo on port 3000, which was an older copy without the power controls | |
 | 2026-12-15 | M5.3 | Satvam logo on the app Home screen (`assets/logo.png`, cropped from `docs/Satvam Logo.png`; white rounded panel so it reads in dark mode too). Seen on phone (realme 8i) via Metro reload | Pass | App launcher icon and splash screen still the Expo default: changing them needs a native rebuild | |
 | 2026-12-15 | M5.4 | Simulated UPI app in the phone app (mock mode). On phone: Buy 500 ml → PhonePe (simulated) → confirm → Enter UPI PIN; 0000 → "Incorrect UPI PIN", stays; 1234 → Processing → Payment successful (test UPI ref) → order Paid → Dispensing → Done; Back → Home. USB drop mid-payment → "Payment failed: No connection", order stays unpaid | Pass | Test PIN is never sent or stored. Real UPI apps come with Razorpay (Issue 4) | |
 | 2026-12-15 | M4.11, M5.4 | Dummy QR + simulated UPI page (mock mode). Server: 37/37 tests (1 new). Demo server: `/sim/machine` shows QR per volume; QR payment → Dispensing → Done. On phone (Chrome via `adb reverse`): UPI page shows Google Pay / PhonePe / Paytm / Other UPI app / Simulate failed / Cancel; Paytm → Payment successful → order Done (1000 ml). App test payment screen: UPI app list shown; Simulate failed payment → "Payment failed" alert, stays on screen; PhonePe → "Paying with PhonePe…" → Paid → Dispensing → Done (500 ml) | Pass | Camera scan of the PC screen not yet tried. Metro kept serving a stale bundle after the edit; fixed by restarting it with `--clear` | |

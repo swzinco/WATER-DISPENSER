@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DWIN screens</title>
+<!--
+  Renders one DWIN page at 1024 x 600. Used by render.ps1 through Edge headless.
+    screens.html?p=3&mode=bg       background for DGUS (no live values)
+    screens.html?p=3&mode=preview  with sample values, as the customer would see it
+    screens.html?p=3&mode=overlay  preview + outlines and labels of every DGUS control
+    screens.html?icon=net_2        one icon at the top-left corner (cropped by render.ps1)
+-->
+<script src="spec.js"></script>
+<script src="qr-placeholders.js"></script>
+<style>
+  :root {
+    --navy: #2B2D6F; --blue: #1A6FB0; --blue-soft: #E7F2FA; --drop: #4B9DD0;
+    --text: #1B1D3A; --muted: #5D6478; --line: #D9E2EC; --bg: #F5F8FC;
+    --green: #2E7D32; --green-soft: #E5F3E6; --amber: #A45F00; --amber-soft: #FFF2DC;
+    --grey: #6B7280; --grey-soft: #EEF0F3; --red: #C62828;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1024px; height: 600px; overflow: hidden; background: #fff; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: var(--text); position: relative; }
+  .abs { position: absolute; }
+  .center { left: 0; right: 0; text-align: center; }
+  .page { position: absolute; inset: 0; background: var(--bg); }
+  .header { position: absolute; left: 0; top: 0; width: 1024px; height: 84px; background: #fff; border-bottom: 2px solid var(--line); }
+  .header img { position: absolute; left: 24px; top: 16px; height: 52px; }
+  .header .title { position: absolute; left: 0; right: 0; top: 20px; text-align: center; font-size: 32px; font-weight: 700; color: var(--navy); }
+  .btn { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 18px; font-size: 30px; font-weight: 700; }
+  .btn.primary { background: var(--blue); color: #fff; }
+  .btn.ghost { background: #fff; color: var(--navy); border: 3px solid var(--navy); }
+  .btn.cancel { background: #fff; color: var(--red); border: 3px solid var(--red); }
+  .card { position: absolute; background: #fff; border: 2px solid var(--line); border-radius: 24px; box-shadow: 0 4px 14px rgba(43,45,111,.08); }
+  .circle { position: absolute; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .value { position: absolute; display: flex; align-items: center; font-weight: 700; color: var(--navy); white-space: nowrap; }
+  .ol { position: absolute; border: 2px dashed #E0007A; background: rgba(224,0,122,.06); }
+  .ol span { position: absolute; left: 0; top: 0; background: #E0007A; color: #fff; font: 600 12px/16px Consolas, monospace; padding: 1px 4px; white-space: nowrap; }
+  .tile-label { position: absolute; font-size: 20px; color: var(--muted); font-weight: 600; }
+</style>
+</head>
+<body>
+<script>
+const q = new URLSearchParams(location.search);
+const mode = q.get('mode') || 'preview';
+const live = mode !== 'bg';
+const LOGO = 'logo.png';
+
+// Water drop, scaled.
+function drop(size, color = 'var(--drop)') {
+  return `<svg width="${size}" height="${size * 1.3}" viewBox="0 0 100 130"><path d="M50 4 C50 4 8 58 8 86 A42 42 0 0 0 92 86 C92 58 50 4 50 4 Z" fill="${color}"/><path d="M30 88 A20 20 0 0 0 48 108" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" opacity=".85"/></svg>`;
+}
+const check = (s, c = '#fff') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="${c}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const header = (title) => `<div class="header"><img src="${LOGO}"><div class="title">${title}</div></div>`;
+
+function netIcon(level, w = 56, h = 40) {
+  // 4 bars; level 0 = offline (grey bars with a red slash)
+  let s = `<svg width="${w}" height="${h}" viewBox="0 0 56 40">`;
+  for (let i = 0; i < 4; i++) {
+    const bh = 10 + i * 8, x = 6 + i * 12;
+    const on = level > i;
+    s += `<rect x="${x}" y="${36 - bh}" width="8" height="${bh}" rx="2" fill="${on ? (level <= 1 ? '#C62828' : '#2E7D32') : '#C9CED6'}"/>`;
+  }
+  if (level === 0) s += `<line x1="6" y1="6" x2="50" y2="36" stroke="#C62828" stroke-width="4" stroke-linecap="round"/>`;
+  return s + '</svg>';
+}
+
+const pages = {
+  starting: () => `
+    <div class="page" style="background:#fff">
+      <img class="abs" src="${LOGO}" style="left:302px; top:150px; width:420px">
+      <div class="abs center" style="top:330px; font-size:40px; font-weight:700; color:var(--navy)">Starting&hellip;</div>
+      <div class="abs center" style="top:392px; font-size:26px; color:var(--muted)">Connecting to the network</div>
+      <div class="abs" style="left:472px; top:452px; display:flex; gap:16px">
+        <i class="circle" style="position:static; width:16px; height:16px; background:var(--drop)"></i>
+        <i class="circle" style="position:static; width:16px; height:16px; background:var(--drop); opacity:.6"></i>
+        <i class="circle" style="position:static; width:16px; height:16px; background:var(--drop); opacity:.3"></i>
+      </div>
+    </div>`,
+
+  welcome: () => `
+    <div class="page" style="background:linear-gradient(180deg,#fff 0%,#fff 55%,var(--blue-soft) 100%)">
+      <img class="abs" src="${LOGO}" style="left:292px; top:60px; width:440px">
+      <div class="abs center" style="top:200px; font-size:40px; font-weight:700; color:var(--navy)">Pure, safe drinking water</div>
+      <div class="btn primary" style="left:282px; top:280px; width:460px; height:100px; border-radius:50px; font-size:40px; gap:18px">
+        ${drop(30, '#fff')} Touch to start</div>
+      <div class="abs" style="left:0; right:0; top:432px; display:flex; justify-content:center; gap:24px">
+        ${[[250,3],[500,5],[1000,10]].map(([ml,r]) => `<div style="background:#fff; border:2px solid var(--line); border-radius:16px; padding:12px 26px; font-size:28px; font-weight:700; color:var(--navy)">${ml} ml <span style="color:var(--blue)">&#8377;${r}</span></div>`).join('')}
+      </div>
+      <div class="abs center" style="top:532px; font-size:24px; color:var(--muted)">Pay with any UPI app &nbsp;&middot;&nbsp; Google Pay &middot; PhonePe &middot; Paytm</div>
+    </div>`,
+
+  choose: () => `
+    <div class="page">
+      ${header('Choose your water')}
+      ${[[250,3,44],[500,5,60],[1000,10,78]].map(([ml,r,ds],i) => `
+        <div class="card" style="left:${47 + i*320}px; top:112px; width:290px; height:360px">
+          <div class="abs" style="left:0; right:0; top:${150 - ds*1.3/2 - 20}px; display:flex; justify-content:center">${drop(ds)}</div>
+          <div class="abs center" style="top:196px; font-size:50px; font-weight:800; color:var(--navy)">${ml} ml</div>
+          <div class="abs" style="left:65px; top:276px; width:160px; height:60px; border-radius:30px; background:var(--blue); color:#fff; font-size:34px; font-weight:800; display:flex; align-items:center; justify-content:center">&#8377;${r}</div>
+        </div>`).join('')}
+      <div class="btn ghost" style="left:24px; top:506px; width:200px; height:72px">&larr; Back</div>
+      <div class="abs" style="left:250px; top:528px; font-size:24px; color:var(--muted)">Tap a size to pay</div>
+    </div>`,
+
+  qr: (p) => `
+    <div class="page">
+      ${header('Scan &amp; pay')}
+      <div class="card" style="left:56px; top:108px; width:412px; height:412px; border-radius:20px"></div>
+      <div class="abs" style="left:82px; top:134px; width:360px; height:360px">${QR_PLACEHOLDERS[p.ml].replace('<svg', '<svg width="360" height="360"')}</div>
+      <div class="abs" style="left:56px; top:530px; width:412px; text-align:center; font-size:18px; color:var(--amber)">Placeholder QR &ndash; replace with the Razorpay QR (M4.10)</div>
+      <div class="abs" style="left:520px; top:104px; font-size:30px; color:var(--muted); font-weight:600">Pay</div>
+      <div class="abs" style="left:516px; top:128px; font-size:110px; line-height:130px; font-weight:800; color:var(--blue)">&#8377;${p.rupees}</div>
+      <div class="abs" style="left:520px; top:258px; font-size:36px; font-weight:700; color:var(--navy)">for ${p.ml} ml of water</div>
+      ${['Place your bottle under the tap', 'Scan the QR with any UPI app', 'Water starts by itself after payment'].map((t, i) => `
+        <div class="abs" style="left:520px; top:${320 + i*48}px; display:flex; align-items:center; gap:14px; font-size:24px; color:var(--text)">
+          <span class="circle" style="position:static; width:34px; height:34px; background:var(--navy); color:#fff; font-weight:700; font-size:20px">${i+1}</span>${t}</div>`).join('')}
+      <div class="abs" style="left:520px; top:486px; width:260px; height:72px; border-radius:16px; background:#fff; border:2px solid var(--line)"></div>
+      <div class="abs" style="left:540px; top:506px; font-size:24px; color:var(--muted); font-weight:600">Time left</div>
+      <div class="abs" style="left:752px; top:506px; font-size:24px; color:var(--muted); font-weight:600">s</div>
+      <div class="btn cancel" style="left:800px; top:486px; width:200px; height:72px">Cancel</div>
+    </div>`,
+
+  dispensing: () => `
+    <div class="page">
+      ${header('Dispensing')}
+      <div class="abs" style="left:372px; top:116px; width:280px; height:52px; border-radius:26px; background:var(--green-soft); color:var(--green); font-size:24px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:8px">${check(28, 'var(--green)')} Payment received</div>
+      <div class="abs center" style="top:196px; font-size:48px; font-weight:800; color:var(--navy)">Filling your water&hellip;</div>
+      <div class="abs" style="left:112px; top:300px; width:800px; height:56px; border-radius:28px; background:#DCE6F0"></div>
+      <div class="abs" style="left:498px; top:384px; height:80px; font-size:64px; font-weight:300; color:var(--muted); display:flex; align-items:center">/</div>
+      <div class="abs" style="left:700px; top:384px; height:80px; font-size:40px; font-weight:600; color:var(--muted); display:flex; align-items:center">ml</div>
+      <div class="abs" style="left:172px; top:494px; width:680px; height:64px; border-radius:16px; background:var(--amber-soft); color:var(--amber); font-size:26px; font-weight:600; display:flex; align-items:center; justify-content:center">Keep your bottle under the tap until it stops</div>
+    </div>`,
+
+  thank_you: () => `
+    <div class="page" style="background:#fff">
+      <div class="circle" style="left:442px; top:80px; width:140px; height:140px; background:var(--green)">${check(96)}</div>
+      <div class="abs center" style="top:250px; font-size:60px; font-weight:800; color:var(--navy)">Enjoy your water!</div>
+      <div class="abs center" style="top:338px; font-size:28px; color:var(--muted)">Thank you for choosing Satvam</div>
+      <img class="abs" src="${LOGO}" style="left:412px; top:440px; width:200px">
+    </div>`,
+
+  problem: () => `
+    <div class="page" style="background:#fff">
+      <div class="circle" style="left:457px; top:70px; width:110px; height:110px; background:var(--amber-soft); color:var(--amber); font-size:72px; font-weight:800">!</div>
+      <div class="abs center" style="top:206px; font-size:42px; font-weight:800; color:var(--navy)">Sorry, we couldn&rsquo;t finish your order</div>
+      <div class="abs" style="left:162px; top:318px; width:700px; height:60px; border-radius:14px; background:var(--amber-soft)"></div>
+      <div class="abs center" style="top:404px; font-size:24px; color:var(--text); line-height:34px">If you were charged for water you didn&rsquo;t get,<br>the refund starts automatically.</div>
+    </div>`,
+
+  out_of_service: () => `
+    <div class="page" style="background:#fff">
+      <div class="circle" style="left:457px; top:70px; width:110px; height:110px; background:var(--grey-soft)">
+        <svg width="60" height="60" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.5 17.2a1.6 1.6 0 0 0 2.3 2.3l5.8-5.8a4 4 0 0 0 5.1-5.4l-2.5 2.5-2.1-.4-.4-2.1z" fill="var(--grey)"/></svg></div>
+      <div class="abs center" style="top:206px; font-size:44px; font-weight:800; color:var(--navy)">Temporarily out of service</div>
+      <div class="abs" style="left:162px; top:318px; width:700px; height:60px; border-radius:14px; background:var(--grey-soft)"></div>
+      <div class="abs center" style="top:410px; font-size:26px; color:var(--text)">Please try again in a little while.</div>
+    </div>`,
+
+  service_login: () => `
+    <div class="page">
+      ${header('Service')}
+      <div class="abs center" style="top:150px; font-size:32px; font-weight:700; color:var(--navy)">Enter the service PIN</div>
+      <div class="abs" style="left:362px; top:220px; width:300px; height:80px; border-radius:16px; background:#fff; border:3px solid var(--navy)"></div>
+      <div class="abs center" style="top:326px; font-size:22px; color:var(--muted)">Tap the box to open the keypad</div>
+      <div class="btn ghost" style="left:24px; top:506px; width:200px; height:72px">&larr; Back</div>
+    </div>`,
+
+  service: () => `
+    <div class="page">
+      ${header('Service')}
+      ${[['Signal (dBm)',0,0],['Network',1,0],['Firmware',2,0],['Tank',0,1],['Pulses per litre',1,1],['Orders today',2,1]].map(([l,c,r]) => `
+        <div class="card" style="left:${56 + c*310}px; top:${130 + r*160}px; width:292px; height:132px; border-radius:18px"></div>
+        <div class="tile-label" style="left:${72 + c*310}px; top:${146 + r*160}px">${l}</div>`).join('')}
+      <div class="btn primary" style="left:560px; top:506px; width:240px; height:72px">Test 100 ml</div>
+      <div class="btn ghost" style="left:824px; top:506px; width:176px; height:72px">Exit</div>
+    </div>`,
+};
+
+function liveControl(c) {
+  const [x, y, w, h] = c.rect;
+  if (c.sample === undefined || c.sample === null) return '';
+  if (c.kind === 'icon') return `<div class="abs" style="left:${x}px; top:${y}px">${netIcon(c.sample, w, h)}</div>`;
+  if (c.kind === 'bar') return `<div class="abs" style="left:${x}px; top:${y}px; width:${Math.round(w * c.sample / 100)}px; height:${h}px; border-radius:${h/2}px; background:linear-gradient(90deg,var(--drop),var(--blue))"></div>`;
+  const justify = c.align === 'left' ? 'flex-start' : c.align === 'right' ? 'flex-end' : 'center';
+  const size = c.font || 32;
+  return `<div class="value" style="left:${x}px; top:${y}px; width:${w}px; height:${h}px; justify-content:${justify}; font-size:${size}px; ${c.kind === 'text' && c.vp === 'problemText' ? 'color:var(--amber)' : ''}">${c.sample}</div>`;
+}
+
+function overlay(c) {
+  const [x, y, w, h] = c.rect;
+  const hex = (n) => '0x' + n.toString(16).toUpperCase().padStart(4, '0');
+  const what = c.kind === 'key' ? `key ${hex(SPEC.keys[c.key])}` : `${c.kind} VP ${hex(SPEC.vp[c.vp])}`;
+  return `<div class="ol" style="left:${x}px; top:${y}px; width:${w}px; height:${h}px"><span>${what}</span></div>`;
+}
+
+const iconName = q.get('icon');
+if (iconName) {
+  document.body.style.background = '#fff';
+  let html = '';
+  if (iconName.startsWith('net_')) html = netIcon(Number(iconName.split('_')[1]));
+  if (iconName === 'bar_full') html = `<div style="width:800px; height:56px; border-radius:28px; background:linear-gradient(90deg,#4B9DD0,#1A6FB0)"></div>`;
+  // bar_full sits on the bar track colour so its rounded ends blend into the background image.
+  if (iconName === 'bar_full') document.body.style.background = '#DCE6F0';
+  document.body.innerHTML = `<div style="position:absolute; left:0; top:0">${html}</div>`;
+} else {
+  const p = SPEC.pages.find((pg) => pg.id === Number(q.get('p') || 0));
+  const render = pages[p.name] || (p.name.startsWith('qr_') ? pages.qr : null);
+  let html = render(p);
+  if (live) html += p.controls.map(liveControl).join('');
+  if (mode === 'overlay') html += p.controls.filter((c) => !c.hidden).map(overlay).join('');
+  document.body.innerHTML = html;
+}
+</script>
+</body>
+</html>

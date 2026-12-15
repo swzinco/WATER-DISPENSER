@@ -177,16 +177,22 @@ UART-2, 115200 8N1, T5L standard protocol, CRC off.
 
 ### 7.1 Pages
 
+Display: DMG10600C070_03WTC (7", 1024 x 600, landscape). Images, control positions and every VP are in [dwin/DWIN_LAYOUT.md](../dwin/DWIN_LAYOUT.md), generated from `dwin/design/spec.js`.
+
 | Page ID | Name | Content |
 |---|---|---|
-| 0 | Welcome | full-screen touch area "Tap to start" |
-| 1 | Dashboard | 3 buttons: 250 ml ₹3 · 500 ml ₹5 · 1000 ml ₹10, network icon |
-| 2 | QR 250 | static QR image, "₹3", countdown, Cancel |
-| 3 | QR 500 | static QR image, "₹5", countdown, Cancel |
-| 4 | QR 1000 | static QR image, "₹10", countdown, Cancel |
-| 5 | Dispensing | progress bar, "xxx / 500 ml" |
-| 6 | Thank you | "Enjoy your water" |
-| 7 | Error / Out of service | status text |
+| 0 | Starting | logo, "Starting… connecting to the network" (until `MQTT_OK`; 60 s → Out of service) |
+| 1 | Welcome | logo, "Touch to start", prices, network icon; hidden service corner |
+| 2 | Choose water | 3 cards: 250 ml ₹3 · 500 ml ₹5 · 1000 ml ₹10, Back, network icon |
+| 3 | QR 250 | static QR image, "₹3", 3 steps, countdown, Cancel |
+| 4 | QR 500 | static QR image, "₹5", 3 steps, countdown, Cancel |
+| 5 | QR 1000 | static QR image, "₹10", 3 steps, countdown, Cancel |
+| 6 | Dispensing | "Payment received", progress bar, "xxx / 500 ml" |
+| 7 | Thank you | "Enjoy your water!" (5 s) |
+| 8 | Problem | failure text from the ESP32, refund note (10 s) |
+| 9 | Out of service | reason text; hidden service corner |
+| 10 | Service login | PIN entry (numeric keypad) |
+| 11 | Service | signal, network state, firmware, tank, pulses/L, orders today; Test 100 ml, Exit |
 
 ### 7.2 VP addresses
 
@@ -197,15 +203,23 @@ UART-2, 115200 8N1, T5L standard protocol, CRC off.
 | `0x1102` | int16 | ESP32 → DWIN | dispensed ml |
 | `0x1104` | int16 | ESP32 → DWIN | target ml |
 | `0x1106` | int16 | ESP32 → DWIN | QR countdown (s) |
-| `0x1108` | int16 | ESP32 → DWIN | network icon index (0 off, 1–4 bars) |
-| `0x1200` | text, 40 bytes | ESP32 → DWIN | status / error message |
+| `0x1108` | int16 | ESP32 → DWIN | network icon index (0 offline, 1–4 bars) |
+| `0x1200` | text, 40 bytes | ESP32 → DWIN | problem text (page 8) |
+| `0x1210` | text, 40 bytes | ESP32 → DWIN | out-of-service reason (page 9) |
+| `0x1300` | int16 | ESP32 → DWIN | service: RSSI (dBm) |
+| `0x1302` | int16 | ESP32 → DWIN | service: pulses per litre |
+| `0x1304` | int16 | ESP32 → DWIN | service: orders today |
+| `0x1310` | text, 16 bytes | ESP32 → DWIN | service: network state |
+| `0x1320` | text, 16 bytes | ESP32 → DWIN | service: firmware version |
+| `0x1330` | text, 16 bytes | ESP32 → DWIN | service: tank state |
+| `0x1400` | int16 | DWIN → ESP32 | service PIN entered (data input, auto-upload) |
 
-Key codes on `0x1000`: `0x0001` 250 ml · `0x0002` 500 ml · `0x0003` 1000 ml · `0x0010` Cancel/Back · `0x0020` Welcome tap.
+Key codes on `0x1000`: `0x0001` 250 ml · `0x0002` 500 ml · `0x0003` 1000 ml · `0x0010` Cancel/Back · `0x0020` Welcome tap · `0x0030` hidden service corner (5 taps in 3 s → Service login) · `0x0040` Test 100 ml · `0x0042` Service exit.
 
 ### 7.3 Frames
 
 ```
-Page switch to 3:        5A A5 07 82 00 84 5A 01 00 03
+Page switch to 4 (QR 500): 5A A5 07 82 00 84 5A 01 00 04
 Write 0x1100 = 45 %:     5A A5 05 82 11 00 00 2D
 Touch (500 ml pressed):  5A A5 06 83 10 00 01 00 02   ← received from DWIN
 ```
@@ -242,7 +256,7 @@ UART-1, 115200 8N1. One JSON object per line, terminated by `\n`, max 512 bytes.
 | both | `{"t":"ping"}` / `{"t":"pong"}` | UART link heartbeat every 5 s |
 
 - The N58 owns the device ID, broker credentials, TLS and LWT.
-- If the ESP32 sees no `pong` for 15 s, or `state != MQTT_OK` → the dashboard shows the offline icon and the option buttons are disabled (page 7).
+- If the ESP32 sees no `pong` for 15 s, or `state != MQTT_OK` → the network icon shows offline and the ESP32 switches to Out of service (page 9) when idle.
 - The N58 buffers `evt` messages while MQTT is down (up to 10) and publishes them on reconnect.
 
 ## 10. ESP32 firmware (PlatformIO, Arduino)
@@ -250,7 +264,7 @@ UART-1, 115200 8N1. One JSON object per line, terminated by `\n`, max 512 bytes.
 ### 10.1 State machine
 
 ```
-BOOT ─► WELCOME ◄──────────────(3 s)──────────── THANK_YOU
+BOOT ─► STARTING ─(MQTT_OK)─► WELCOME ◄──(5 s)── THANK_YOU
           │ tap                                      ▲
           ▼                                          │ done
        DASHBOARD ──select──► QR_SHOWN(ml, 90 s)      │
@@ -260,9 +274,12 @@ BOOT ─► WELCOME ◄──────────────(3 s)───�
    (any state) ── dispense cmd ──► DISPENSING ───────┘
                                        │ failed
                                        ▼
-                                   ERROR (5 s) ─► WELCOME
+                                   ERROR (10 s) ─► WELCOME
    (any idle state) ── offline ──► OUT_OF_SERVICE ── online ──► WELCOME
+   WELCOME / OUT_OF_SERVICE ── 5 taps on service corner ──► SERVICE_LOGIN ── PIN ok ──► SERVICE ── Exit ──► WELCOME
 ```
+
+Timings: QR page 90 s, Choose water idle 30 s, Thank you 5 s, Problem (ERROR) 10 s, Starting → Out of service after 60 s without network.
 
 A `dispense` that arrives while DISPENSING gets `failed/BUSY`. This shouldn't happen because the cloud serialises orders.
 
