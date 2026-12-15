@@ -1,0 +1,22 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.pem
+*.key
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+.pio/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

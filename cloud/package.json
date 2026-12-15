@@ -1,0 +1,46 @@
+{
+  "name": "water-cloud",
+  "version": "0.1.0",
+  "description": "Water dispenser cloud server: orders, Razorpay payments, MQTT device bridge",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test --test-timeout=20000 \"test/**/*.test.ts\"",
+    "migrate": "node-pg-migrate up -m migrations -d MIGRATION_DATABASE_URL --envPath .env",
+    "migrate:down": "node-pg-migrate down -m migrations -d MIGRATION_DATABASE_URL --envPath .env",
+    "migrate:create": "node-pg-migrate create -m migrations -j sql",
+    "broker": "tsx scripts/dev-broker.ts",
+    "sim": "tsx scripts/device-sim.ts",
+    "qr:create": "tsx scripts/create-qr-codes.ts",
+    "demo": "tsx scripts/demo-server.ts"
+  },
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "mqtt": "^5.17.0",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "qrcode": "^1.5.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "aedes": "^2.1.0",
+    "node-pg-migrate": "^9.0.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  },
+  "private": true
+}

@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Water Dispenser",
+    "slug": "water-dispenser",
+    "version": "0.1.0",
+    "scheme": "waterdispenser",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.zinco.waterdispenser",
+      "versionCode": 1
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      "./plugins/withNetworkSecurity"
+    ],
+    "extra": {
+      "apiBaseUrl": "http://127.0.0.1:3000",
+      "deviceId": "WD001"
+    }
+  }
+}

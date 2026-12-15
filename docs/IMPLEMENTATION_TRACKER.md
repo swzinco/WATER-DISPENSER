@@ -1,0 +1,174 @@
+# Water Dispensing System — Implementation Tracker
+
+Last updated: 2026-12-15 · Location: `D:\WaterDispenser` · Scope: v1 (one machine)
+
+This is the working plan for v1. Update the **Owner**, **Status** and dates as work moves. The design is in [ARCHITECTURE.md](ARCHITECTURE.md), and the PM sign-off items are in [DESIGN_REVIEW.md](DESIGN_REVIEW.md).
+
+**Status values:** `Not started` · `In progress` · `Blocked` · `Done`
+
+Task IDs are referenced in commits and test logs (for example, `M3.7`).
+
+---
+
+## 1. Milestone overview
+
+| # | Milestone | Done when | Depends on | Owner | Start | Target | Status |
+|---|---|---|---|---|---|---|---|
+| 2026-12-15 | M5.3, M4.11 | Machine offline (demo server, new `POST /power/off` / `/power/on` on the control port; simulator drops MQTT so the broker sends its last will). Off → `/api/machine` online=false; new order → 409 `machine_offline`; on → online again and orders accepted. Power cut while dispensing 1000 ml → order stays Dispensing until T_max (150 s), then Refunded, reason NO_RESULT. Server: 37/37 tests | Pass | First run found a simulator bug (it published `done` after the power cut and crashed); fixed. App's offline screen on the phone not yet checked: the app talks to the demo on port 3000, which was an older copy without the power controls | |
+| P0 | Setup | Repo, tools and accounts are ready; interfaces are frozen | — | | | | Not started |
+| M1 | Machine screens | All DWIN screens navigate; QR page times out; dispense simulated | P0 | | | | Not started |
+| M2 | Dispensing | 250 / 500 / 1000 ml within ±5% over 10 runs each | P0, D2, D4 | | | | Not started |
+| M3 | Machine online | MQTT command from server dispenses over 4G and reports back | M1, M2, D5 | | | | Not started |
+| M4 | Payments | Test-mode payment dispenses; forced failure refunds | M3, D1, D3 | | 2026-12-15 | | In progress |
+| M5 | Android app | App order dispenses at the machine | M4, D6 | | 2026-12-15 | | In progress |
+| M6 | Field test | 50 real transactions in a row without error | M4, M5 | | | | Not started |
+
+```
+        ┌──► M1 ──┐
+ P0 ────┤         ├──► M3 ──► M4 ──► M5 ──► M6
+        └──► M2 ──┘
+```
+
+M1 and M2 can run in parallel. Cloud tasks M4.1–M4.4 and M4.8 can start during M3 using the device simulator.
+
+---
+
+## 2. Decisions (blockers)
+
+The full context for each decision is in DESIGN_REVIEW.md. Until a decision is made, work proceeds on the recommendation.
+
+| ID | Decision | Recommendation | Blocks | Status | Decided value |
+|---|---|---|---|---|---|
+| D1 | Payment gateway | Razorpay | M4, M5 | Deferred | Razorpay chosen for later; **no real payments for now (2026-12-15)**: development uses simulated payments |
+| D2 | Water measurement | Flow sensor (timed as fallback) | M2 hardware order | Pending | |
+| D3 | Partial-dispense refund rule | Full refund if < 50% dispensed | M4.7 | Pending | |
+| D4 | Tank level sensor | Yes | M2.1 | Pending | |
+| D5 | Server hosting and domain | Small cloud VPS + domain + TLS | M3.1 | Pending | |
+| D6 | App login | None in v1 | M5 | Decided | No login in v1 (2026-12-15) |
+
+---
+
+## 3. Task lists
+
+### P0 — Setup
+
+| ID | Task | Depends on | Owner | Status | Done when |
+|---|---|---|---|---|---|
+| P0.1 | Create repo folders `firmware/esp32`, `firmware/n58`, `cloud`, `phone-app/android`, `phone-app/ios`, `dwin`; `git init` | — | | Done | Folders committed; pushed to github.com/swzinco/WATER-DISPENSER (2026-12-15) |
+| P0.2 | PlatformIO project (Arduino framework, ESP32 board), add ArduinoJson | P0.1 | | Not started | Blank firmware builds and flashes |
+| P0.3 | Confirm ESP32 pin map from schematic: DWIN UART2, N58 UART1, relay, flow sensor, level switch | — | | Not started | `include/pins.h` matches schematic |
+| P0.4 | Order hardware: flow sensor, solenoid/pump, relay/MOSFET driver, level switch, power supply | D2, D4 | | Not started | Parts on the bench |
+| P0.5 | N58 SDK and toolchain; "hello" over UART to ESP32 | — | | Not started | ESP32 prints a line sent by the N58 |
+| P0.6 | Razorpay account in test mode; get API keys and webhook secret | D1 | | Not started | Test keys stored in a secret store (not in git) |
+| P0.7 | VPS, domain and TLS certificate | D5 | | Not started | `https://<domain>` serves a page |
+| P0.8 | Freeze interfaces: DWIN VP map (§7), UART JSON (§9), MQTT topics and payloads (§6.2–6.3) | — | | Not started | Team agrees; ARCHITECTURE.md marked v1.0 |
+
+### M1 — Machine screens (ESP32 + DWIN)
+
+| ID | Task | Depends on | Owner | Status | Done when |
+|---|---|---|---|---|---|
+| M1.1 | Design DGUS pages 0–7 (Welcome, Dashboard, QR×3, Dispensing, Thank you, Error) | P0.8 | | Not started | Pages load on the display |
+| M1.2 | Placeholder QR images on pages 2–4 (real ones in M4.10) | M1.1 | | Not started | Each QR page shows an image and its price |
+| M1.3 | Touch return keys on VP `0x1000` (codes `0x0001`–`0x0003`, `0x0010`, `0x0020`) | M1.1 | | Not started | Key frames seen on the ESP32 serial log |
+| M1.4 | ESP32 `dwin` module: 5A A5 frame parser, page switch, write int / text VP | P0.2 | | Not started | Unit tested against sample frames |
+| M1.5 | ESP32 `app` state machine: WELCOME, DASHBOARD, QR_SHOWN (90 s), DISPENSING, THANK_YOU, ERROR, OUT_OF_SERVICE | M1.4 | | Not started | All transitions in ARCHITECTURE §10.1 work |
+| M1.6 | QR countdown on VP `0x1106`; Cancel returns to Dashboard | M1.5 | | Not started | Timeout and Cancel both return to Dashboard |
+| M1.7 | Simulated dispense: serial command `sim 500` runs the dispensing screen | M1.5 | | Not started | Progress bar runs, then Thank-you, then Welcome |
+| M1.8 | Test pass: navigation, cancel, timeout, dispense from any screen | M1.1–M1.7 | | Not started | Logged in Test log (§5) |
+
+### M2 — Dispensing
+
+| ID | Task | Depends on | Owner | Status | Done when |
+|---|---|---|---|---|---|
+| M2.1 | Wire relay/MOSFET, flow sensor, level switch | P0.3, P0.4 | | Not started | Wiring photo and schematic in `docs/` |
+| M2.2 | `Dispenser` interface + `FlowDispenser` (pulse ISR, stop at target) | P0.2 | | Not started | Stops at target pulse count |
+| M2.3 | `TimedDispenser` fallback (`msPerMl`) | M2.2 | | Not started | Selectable by config |
+| M2.4 | Safety: output OFF at boot, hard timeout (2× expected), no-flow 3 s, low-water | M2.2 | | Not started | Each fault stops the pump and reports a reason |
+| M2.5 | Calibration: serial command, store `pulsesPerLitre` / `msPerMl` in NVS | M2.2 | | Not started | Value survives a reboot |
+| M2.6 | Progress to DWIN (VP `0x1100`, `0x1102`, `0x1104`) | M1.4, M2.2 | | Not started | Screen shows live ml |
+| M2.7 | Accuracy test: 10 runs per volume with a measuring jug | M2.1–M2.6 | | Not started | All runs within ±5%; logged |
+
+### M3 — Machine online (N58 + broker + ESP32 link)
+
+| ID | Task | Depends on | Owner | Status | Done when |
+|---|---|---|---|---|---|
+| M3.1 | Mosquitto/EMQX on VPS: TLS 8883, device username/password, ACL per topic | P0.7 | | Not started | `mosquitto_sub` over TLS works; ACL blocks other topics |
+| M3.2 | N58: network attach, PDP context, report `net` state over UART | P0.5 | | Not started | ESP32 receives `NO_NET` / `PDP_UP` / `MQTT_OK` |
+| M3.3 | N58: MQTT TLS connect, LWT `{"online":false}`, subscribe `wd/WD001/cmd` | M3.1, M3.2 | | Not started | Broker shows device connected; LWT fires on power cut |
+| M3.4 | N58: UART JSON bridge (`cmd` → ESP32; `evt` / `status` → publish), ping/pong, `time` | M3.3 | | Not started | Messages pass both ways |
+| M3.5 | N58: auto-reconnect; buffer up to 10 `evt` while offline | M3.4 | | Not started | Events sent while offline arrive after reconnect |
+| M3.6 | ESP32 `link` module: JSON lines, heartbeat, net state → network icon / Out of service | P0.2 | | Not started | Pulling the antenna shows Out of service |
+| M3.7 | ESP32 dispense command handling: expiry check, de-dup (last 20 orderIds in NVS), BUSY, ack/done/failed | M3.6, M2.2 | | Not started | Each rule passes its test in M3.9 |
+| M3.8 | ESP32 status publish (on change + every 60 s) | M3.6 | | Not started | Retained status visible on broker |
+| M3.9 | Test pass: publish dispense → water; duplicate ignored; expired rejected; offline screen | M3.1–M3.8 | | Not started | Logged |
+
+### M4 — Cloud server and payments
+
+| ID | Task | Depends on | Owner | Status | Done when |
+|---|---|---|---|---|---|
+| M4.1 | Node.js skeleton: Express, config from env, structured logs | P0.1 | | Done | `GET /health` returns OK |
+| M4.2 | DB schema: devices, orders, payments, refunds, events | M4.1 | | Done | Migrations run on a clean DB |
+| M4.3 | Device bridge: MQTT client; subscribe `evt` / `status`; publish `cmd` | M4.1, M3.1 | | Done | Server log shows device status |
+| M4.4 | Order service: lifecycle (ARCHITECTURE §4), per-device queue, no-ack (45 s + 10 s) and T_max timeouts, expiry | M4.2, M4.3 | | Done | Unit tests cover every state transition |
+| M4.5 | Script: create 3 Razorpay static QR codes (₹3/₹5/₹10); save `qr_id → ml` | P0.6 | | In progress | 3 QR ids in server config; images saved to `dwin/` |
+| M4.6 | Webhook `/webhooks/razorpay`: signature check, `qr_code.credited`, `order.paid`, idempotent on `payment_id` | M4.4, M4.5 | | Done | Bad signature → 400; replayed webhook → no 2nd dispense |
+| M4.7 | Refund service: rule from D3, call refund API, handle `refund.processed` / `refund.failed` | M4.6, D3 | | Done | Failed order shows REFUNDED |
+| M4.8 | Device simulator script (fake WD001 over MQTT, can succeed / fail / go silent) | M4.3 | | Done | Used in automated tests |
+| M4.9 | Admin page: order list, filter, manual refund (basic auth) | M4.4 | | Done | Operator can see and refund orders |
+| M4.10 | Load real QR images into DWIN pages 2–4 | M4.5, M1.2 | | Not started | Scanning each QR shows the right amount |
+| M4.11 | Test pass: payment → dispense; device fails → refund; device offline → refund; duplicate webhook | M4.1–M4.10 | | In progress | Logged |
+
+### M5 — Android app
+
+| ID | Task | Depends on | Owner | Status | Done when |
+|---|---|---|---|---|---|
+| M5.1 | Server endpoints `GET /api/machine`, `POST /api/orders`, `GET /api/orders/:id` | M4.4 | | Done | Tested with curl |
+| M5.2 | App project: Expo (React Native, TypeScript) in `phone-app/android`, like Ri-Gas; machine id in config | — | | Done | App builds and runs |
+| M5.3 | Home screen: machine online/busy + three options | M5.1, M5.2 | | In progress | Offline machine disables options |
+| M5.4 | Pay: create order → Razorpay checkout (UPI intent) | M5.3, P0.6 | | In progress | Checkout opens a UPI app |
+| M5.5 | Order status screen: poll every 2 s; Paid → Dispensing → Done / Refunded | M5.4 | | Done | Matches server state |
+| M5.6 | Error states: payment cancelled, machine offline, refund shown | M5.5 | | In progress | Each state has a screen message |
+| M5.7 | Test pass on GPay, PhonePe, Paytm | M5.1–M5.6 | | Not started | Logged |
+
+### M6 — Field test and go-live
+
+| ID | Task | Depends on | Owner | Status | Done when |
+|---|---|---|---|---|---|
+| M6.1 | Razorpay live mode: KYC complete, live keys, live QR codes loaded to DWIN | M4.11 | | Not started | Live QRs on the machine |
+| M6.2 | Install machine on site; check 4G signal strength | M3.9 | | Not started | RSSI recorded; machine online for 24 h |
+| M6.3 | Monitoring: alert when the device is offline > 5 min or a refund fails | M4.9 | | Not started | Test alert received |
+| M6.4 | Run 50 real transactions (machine + app) | M6.1–M6.3, M5.7 | | Not started | 50/50 succeed; logged |
+| M6.5 | Fix issues; tag release v1.0 (firmware, N58, cloud, app) | M6.4 | | Not started | Tags created; versions recorded below |
+
+---
+
+## 4. Issues and risks log
+
+| # | Date | Issue / risk | Task | Owner | Status | Resolution |
+|---|---|---|---|---|---|---|
+| 4 | 2026-12-15 | Real payments deferred: no Razorpay account or keys for now. Cloud and app are tested with simulated payments (`npm run demo`). Tasks needing a real gateway (M4.5, M4.10, M4.11 test-mode part, M5.4, M5.7, M6.1) wait | D1 | | Open | Revisit before field test (M6) |
+| 3 | 2026-12-15 | Native Android build failed from `C:\Users\...\Documents\Water Dispensing System\WATER-DISPENSER\phone-app\android`: path too long for the C++ (CMake/ninja) step on Windows | M5.2 | | Done | Project moved to `D:\WaterDispenser` (app path 32 characters); builds from its own folder |
+| 2 | 2026-12-15 | Cloud stack: TypeScript, PostgreSQL, Express 5, node-pg-migrate (same patterns as Ri-Gas backend). Order timing: command expires 45 s after sending, refund 10 s after that if not acknowledged | M4 | | Done | See cloud/README.md |
+| 1 | 2026-12-15 | ESP32 needs a clock to check `expiresAt`; added the N58 `time` message to ARCHITECTURE §9 | M3.4 | | Done | Interface updated |
+
+## 5. Test log
+
+| Date | Task ID | Test | Result (Pass / Fail) | Notes | Tester |
+|---|---|---|---|---|---|
+| 2026-12-15 | M5.3 | Satvam logo on the app Home screen (`assets/logo.png`, cropped from `docs/Satvam Logo.png`; white rounded panel so it reads in dark mode too). Seen on phone (realme 8i) via Metro reload | Pass | App launcher icon and splash screen still the Expo default: changing them needs a native rebuild | |
+| 2026-12-15 | M5.4 | Simulated UPI app in the phone app (mock mode). On phone: Buy 500 ml → PhonePe (simulated) → confirm → Enter UPI PIN; 0000 → "Incorrect UPI PIN", stays; 1234 → Processing → Payment successful (test UPI ref) → order Paid → Dispensing → Done; Back → Home. USB drop mid-payment → "Payment failed: No connection", order stays unpaid | Pass | Test PIN is never sent or stored. Real UPI apps come with Razorpay (Issue 4) | |
+| 2026-12-15 | M4.11, M5.4 | Dummy QR + simulated UPI page (mock mode). Server: 37/37 tests (1 new). Demo server: `/sim/machine` shows QR per volume; QR payment → Dispensing → Done. On phone (Chrome via `adb reverse`): UPI page shows Google Pay / PhonePe / Paytm / Other UPI app / Simulate failed / Cancel; Paytm → Payment successful → order Done (1000 ml). App test payment screen: UPI app list shown; Simulate failed payment → "Payment failed" alert, stays on screen; PhonePe → "Paying with PhonePe…" → Paid → Dispensing → Done (500 ml) | Pass | Camera scan of the PC screen not yet tried. Metro kept serving a stale bundle after the edit; fixed by restarting it with `--clear` | |
+| 2026-12-15 | M5.3–M5.6 | Simulated payments (`PAYMENT_MODE=mock`) on phone (realme 8i): Buy opens test payment screen; Pay → Dispensing → Done; Cancel shows "Payment cancelled", order left unpaid. Server: 36/36 tests (5 new for mock mode) | Pass | Machine-offline screen still untested | |
+| 2026-12-15 | M5.2–M5.6 | On phone (realme 8i, RMX3151) against the demo server (`npm run demo`): Home loads with machine online and prices; Buy opens Razorpay checkout; paid order shows Paid → Dispensing → Done; machine failure shows Refunded; Recent orders lists both | Pass | Payment simulated (fake Razorpay key). Still to test: real test-mode payment (M5.4), machine offline and cancelled payment (M5.3, M5.6) | |
+| 2026-12-15 | M5.2–M5.6 | App: typecheck, Expo SDK 54 version check, Android JS bundle, debug APK build (arm64) incl. Razorpay native module | Pass | Built from a short-path copy (see issue 3). Not yet run on a phone | |
+| 2026-12-15 | M4.1–M4.9, M5.1 | Automated: 20 order lifecycle, 10 HTTP/webhook, 1 end-to-end (MQTT + simulated machine) tests | Pass (31/31) | `cloud/`: `npm test`; uses PGlite and a fake Razorpay, not yet real Razorpay test mode | |
+
+## 6. Release versions
+
+| Component | Version | Date | Notes |
+|---|---|---|---|
+| ESP32 firmware | | | |
+| N58 firmware | | | |
+| DWIN project | | | |
+| Cloud server | | | |
+| Android app | | | |

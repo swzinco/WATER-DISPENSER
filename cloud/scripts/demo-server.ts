@@ -1,0 +1,86 @@
+// npm run demo: the whole server with no PostgreSQL, no Razorpay account and no machine.
+// For trying the phone app. Nothing is saved: data is lost when it stops.
+//
+//   API + admin   http://localhost:3000        (admin: demo / demo-password)
+//   Machine screen http://localhost:3000/sim/machine   simulated DWIN screen with a dummy QR per volume;
+//                 scan it with a phone camera to open the test UPI payment page (SIM_PUBLIC_URL to change the address)
+//   MQTT broker   mqtt://127.0.0.1:1883        a simulated machine WD001 is connected
+//   Demo control  http://localhost:3001
+//     POST /pay           pays the newest unpaid app order (stands in for Razorpay's webhook)
+//     POST /qr/<ml>       a payment to the machine's QR code (250, 500 or 1000)
+//     POST /mode/<mode>   machine behaviour: ok, fail, partial, noack, busy
+//     POST /power/off     power cut: the machine drops off MQTT (last will -> offline)
+//     POST /power/on      the machine comes back online
+//
+// Payments are simulated (mock mode): the app shows its own test payment screen with a Pay button.
+import { createServer } from 'node:net';
+import { Aedes } from 'aedes';
+import express from 'express';
+import { pino } from 'pino';
+import { connectBridge } from '../src/devices/bridge.js';
+import { createApp } from '../src/http/app.js';
+import { OrderService, type OrderRow } from '../src/orders/service.js';
+import { FakeGateway, makeDb, timing } from '../test/helpers.js';
+import { startSimulator, type SimMode } from './lib/simulator.js';
+
+const DEVICE = 'WD001';
+// Ports can be moved (e.g. to run a second copy): DEMO_API_PORT, DEMO_CONTROL_PORT, DEMO_MQTT_PORT.
+const API_PORT = Number(process.env.DEMO_API_PORT) || 3000;
+const CONTROL_PORT = Number(process.env.DEMO_CONTROL_PORT) || 3001;
+const MQTT_PORT = Number(process.env.DEMO_MQTT_PORT) || 1883;
+const logger = pino({ level: 'info', transport: undefined });
+
+const broker = await Aedes.createBroker();
+await new Promise<void>((r) => createServer(broker.handle).listen(MQTT_PORT, r));
+const url = `mqtt://127.0.0.1:${MQTT_PORT}`;
+
+const db = await makeDb();
+const gateway = new FakeGateway();
+let bridge: ReturnType<typeof connectBridge> | undefined;
+const orders = new OrderService({ db, payments: gateway, publish: (d, c) => bridge!.publish(d, c), logger, timing });
+await orders.ensureDevice(DEVICE);
+bridge = connectBridge({ url, deviceIds: [DEVICE], orders, logger });
+
+createApp({
+  db, orders, logger, deviceId: DEVICE, payments: { mode: 'mock' },
+  qrCodes: new Map(), admin: { user: 'demo', password: 'demo-password' },
+  simPublicUrl: process.env.SIM_PUBLIC_URL || undefined,
+}).listen(API_PORT, () => logger.info(`API on http://localhost:${API_PORT}  (admin: demo / demo-password), machine screen on http://localhost:${API_PORT}/sim/machine`));
+
+// A slow-ish machine so the Dispensing screen is visible: 100 ml per second.
+const startSim = () => startSimulator({ url, deviceId: DEVICE, msPer100ml: 1000, log: (l) => logger.info(`[machine] ${l}`) });
+let sim: Awaited<ReturnType<typeof startSim>> | undefined = await startSim();
+setInterval(() => orders.tick().catch((err) => logger.error({ err }, 'tick failed')), 2000);
+
+let n = 0;
+const control = express();
+control.post('/pay', async (_req, res) => {
+  const { rows } = await db.query<OrderRow>(
+    `SELECT * FROM orders WHERE source = 'app' AND status IN ('CREATED', 'EXPIRED') ORDER BY created_at DESC LIMIT 1`);
+  const o = rows[0];
+  if (!o?.rzp_order_id) return void res.status(404).json({ status: 'no_unpaid_app_order' });
+  const paid = await orders.recordAppPayment({ rzpOrderId: o.rzp_order_id, paymentId: `pay_demo${++n}`, amountPaise: o.amount_paise });
+  res.json({ orderId: paid?.id, status: paid?.status });
+});
+control.post('/qr/:ml', async (req, res) => {
+  const ml = Number(req.params.ml);
+  const price = { 250: 300, 500: 500, 1000: 1000 }[ml];
+  if (!price) return void res.status(400).json({ status: 'invalid_volume' });
+  const o = await orders.recordQrPayment({ deviceId: DEVICE, ml, paymentId: `pay_demo${++n}`, amountPaise: price });
+  res.json({ orderId: o.id, status: o.status });
+});
+control.post('/mode/:mode', (req, res) => {
+  if (!sim) return void res.status(409).json({ status: 'machine_off' });
+  sim.setMode(req.params.mode as SimMode);
+  res.json({ mode: req.params.mode });
+});
+control.post('/power/off', (_req, res) => {
+  sim?.kill();
+  sim = undefined;
+  res.json({ power: 'off' });
+});
+control.post('/power/on', async (_req, res) => {
+  sim ??= await startSim();
+  res.json({ power: 'on' });
+});
+control.listen(CONTROL_PORT, () => logger.info(`demo control on http://localhost:${CONTROL_PORT} (POST /pay, /qr/<ml>, /mode/<mode>, /power/off, /power/on)`));
