@@ -54,10 +54,10 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 | ID | Task | Depends on | Owner | Status | Done when |
 |---|---|---|---|---|---|
 | P0.1 | Create repo folders `firmware/esp32`, `firmware/n58`, `cloud`, `phone-app/android`, `phone-app/ios`, `dwin`; `git init` | — | | Done | Folders committed; pushed to github.com/swzinco/WATER-DISPENSER (2026-12-15) |
-| P0.2 | PlatformIO project (Arduino framework, ESP32 board), add ArduinoJson | P0.1 | | Not started | Blank firmware builds and flashes |
+| P0.2 | PlatformIO project (Arduino framework, ESP32 board), add ArduinoJson | P0.1 | | In progress | Blank firmware builds and flashes. `firmware/esp32` builds (2026-12-16); not flashed yet |
 | P0.3 | Confirm ESP32 pin map from schematic: DWIN UART2, N58 UART1, relay, flow sensor, level switch | — | | Not started | `include/pins.h` matches schematic |
 | P0.4 | Order hardware: flow sensor, solenoid/pump, relay/MOSFET driver, level switch, power supply | D2, D4 | | Not started | Parts on the bench |
-| P0.5 | N58 SDK and toolchain; "hello" over UART to ESP32 | — | | Not started | ESP32 prints a line sent by the N58 |
+| P0.5 | N58 SDK and toolchain; "hello" over UART to ESP32 | — | | In progress | ESP32 prints a line sent by the N58. SDK copied to `D:\N58_SDK`; `firmware\n58\build.bat` builds `SATVAM_WD_N58_V0.1.0.pac` (2026-12-16). Not on hardware yet |
 | P0.6 | Razorpay account in test mode; get API keys and webhook secret | D1 | | Not started | Test keys stored in a secret store (not in git) |
 | P0.7 | VPS, domain and TLS certificate | D5 | | Not started | `https://<domain>` serves a page |
 | P0.8 | Freeze interfaces: DWIN VP map (§7), UART JSON (§9), MQTT topics and payloads (§6.2–6.3) | — | | Not started | Team agrees; ARCHITECTURE.md marked v1.0 |
@@ -92,13 +92,13 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 | ID | Task | Depends on | Owner | Status | Done when |
 |---|---|---|---|---|---|
 | M3.1 | Mosquitto/EMQX on VPS: TLS 8883, device username/password, ACL per topic | P0.7 | | Not started | `mosquitto_sub` over TLS works; ACL blocks other topics |
-| M3.2 | N58: network attach, PDP context, report `net` state over UART | P0.5 | | Not started | ESP32 receives `NO_NET` / `PDP_UP` / `MQTT_OK` |
-| M3.3 | N58: MQTT TLS connect, LWT `{"online":false}`, subscribe `wd/WD001/cmd` | M3.1, M3.2 | | Not started | Broker shows device connected; LWT fires on power cut |
-| M3.4 | N58: UART JSON bridge (`cmd` → ESP32; `evt` / `status` → publish), ping/pong, `time` | M3.3 | | Not started | Messages pass both ways |
-| M3.5 | N58: auto-reconnect; buffer up to 10 `evt` while offline | M3.4 | | Not started | Events sent while offline arrive after reconnect |
-| M3.6 | ESP32 `link` module: JSON lines, heartbeat, net state → network icon / Out of service | P0.2 | | Not started | Pulling the antenna shows Out of service |
+| M3.2 | N58: network attach, PDP context, report `net` state over UART | P0.5 | | Code done | ESP32 receives `DATA CALL CONNECTED` / `MQTT connected` / `MQTT not connected` (TrackBot code). Untested on hardware |
+| M3.3 | N58: MQTT TLS connect, LWT `{"online":false}`, subscribe `wd/WD001/cmd` | M3.1, M3.2 | | Code done | Broker shows device connected; LWT fires on power cut. LWT added to the TrackBot code; untested |
+| M3.4 | N58: UART `$` bridge (`cmd` → ESP32; `evt` / `status` → publish), handshake, `time` | M3.3 | | Code done | Messages pass both ways. TrackBot `$` dialect (§9), NTP `$time$` added; untested |
+| M3.5 | N58: auto-reconnect; buffer up to 10 `evt` while offline | M3.4 | | Code done | Events sent while offline arrive after reconnect. Queue added; untested |
+| M3.6 | ESP32 `link` module: `$` frames (TrackBot N58Link), handshake, net state → network icon / Out of service | P0.2 | | In progress | Pulling the antenna shows Out of service. N58Link, handshake, `signalBars()`, `utcNow()` done; icon / Out of service wait for the DWIN module |
 | M3.7 | ESP32 dispense command handling: expiry check, de-dup (last 20 orderIds in NVS), BUSY, ack/done/failed | M3.6, M2.2 | | Not started | Each rule passes its test in M3.9 |
-| M3.8 | ESP32 status publish (on change + every 60 s) | M3.6 | | Not started | Retained status visible on broker |
+| M3.8 | ESP32 status publish (on change + every 60 s) | M3.6 | | In progress | Retained status visible on broker |
 | M3.9 | Test pass: publish dispense → water; duplicate ignored; expired rejected; offline screen | M3.1–M3.8 | | Not started | Logged |
 
 ### M4 — Cloud server and payments
@@ -145,6 +145,7 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 
 | # | Date | Issue / risk | Task | Owner | Status | Resolution |
 |---|---|---|---|---|---|---|
+| 7 | 2026-12-16 | ESP32 ↔ N58 protocol changed from our JSON lines to the TrackBot `$` dialect, to reuse its tested N58 firmware and ESP32 N58Link. MQTT settings (broker, device ID, password) now live on the ESP32 and are sent to the N58 at every boot | M3.2–M3.6 | | Done | ARCHITECTURE §9 rewritten; N58 code in `firmware/n58/` |
 | 6 | 2026-12-15 | Cloud dashboard (owners only) will have **no login for now**, on the public server: anyone with the link sees sales and can press Refund. Acceptable only while payments are simulated | M4.9 | | Open | Add per-owner username + password logins (decided) before real payments (D1) |
 | 5 | 2026-12-15 | Water demo shares the Ri-Gas dev droplet (168.144.178.223): shared CPU/RAM, and the droplet's own firewall (ufw) is off, so only the DigitalOcean Cloud Firewall protects it. The demo is public: anyone with the link can make simulated payments (no real money) | D5 | | Open | Move to its own droplet / real server with domain + TLS before the field test (M6) |
 | 4 | 2026-12-15 | Real payments deferred: no Razorpay account or keys for now. Cloud and app are tested with simulated payments (`npm run demo`). Tasks needing a real gateway (M4.5, M4.10, M4.11 test-mode part, M5.4, M5.7, M6.1) wait | D1 | | Open | Revisit before field test (M6) |
@@ -156,6 +157,8 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 
 | Date | Task ID | Test | Result (Pass / Fail) | Notes | Tester |
 |---|---|---|---|---|---|
+| 2026-12-16 | P0.2, M3.6 | ESP32 firmware (`firmware/esp32`, N58Link from TrackBot) builds with PlatformIO; N58 parser (ported to Python) reads the ESP32 `$cfg_mqtt$` frame and publish frames correctly, incl. the escaped last-will JSON | Pass | Not flashed; no host C compiler, so the parser check used a line-by-line Python port | Claude |
+| 2026-12-16 | P0.5 | N58 firmware extracted from TrackBot builds with the Neoway SDK (`firmware\n58\build.bat`) | Pass | `SATVAM_WD_N58_V0.1.0.pac`; 3 warnings, all in code carried over from TrackBot. Not run on a module yet | Claude |
 | 2026-12-15 | M5.3, M5.6 | App points at the droplet demo server (`app.json` extra.apiBaseUrl `http://168.144.178.223:3000`). Home: while the server can't be reached, status shows "Machine status unknown: no connection" and Buy is disabled (it used to keep showing the last "online"). Typecheck OK | Open | Not yet checked on the phone (not connected). The debug app still loads its code from Metro over USB; a phone with no cable needs a standalone test APK (`WATER_EXTRA_CLEARTEXT_HOSTS=168.144.178.223` for plain http) | |
 | 2026-12-15 | M4.9, M1.2, D5 | New DigitalOcean Cloud Firewall `water-demo` (inbound TCP 3000 from all) attached to the droplet. From the internet: `http://168.144.178.223:3000/dashboard` 200, QR pay page `/sim/upi/qr/500` 200; demo control port 3001 still closed. User confirmed the dashboard opens | Pass | Test QR codes on the DWIN screens should now work on any network (camera / Google Lens); phone scan not yet confirmed | |
 | 2026-12-15 | M4.9 | Simple owners' dashboard (mockup approved): machine status, today's sales / orders / water / refunds (IST day), latest 50 paid orders, today's CSV, Retry refund on failed refunds. No login: refund route allows only REFUND_FAILED retries (403 otherwise). 40/40 tests (3 new). Checked in Edge at 1280 and 500 px wide. Deployed to the droplet (image 0.2.0, admin password removed): `/dashboard` 200 on the droplet | Pass | Not reachable from the internet until the DigitalOcean Cloud Firewall allows TCP 3000 | |

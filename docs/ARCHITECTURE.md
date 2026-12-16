@@ -12,7 +12,7 @@ Status: draft · Scope: single machine, v1
 | Payment gateway | *Not decided* — **recommended: Razorpay** (see §5) |
 | Cloud | Own server: Node.js + MQTT broker |
 | 4G link | N58 runs **custom application code** and owns the MQTT connection |
-| ESP32 ↔ N58 | UART, **JSON lines** |
+| ESP32 ↔ N58 | UART, **`$` dialect from TrackBot** (§9) |
 | ESP32 firmware | PlatformIO, Arduino framework |
 | DWIN UI | Not designed yet — page IDs / VP addresses proposed in §7 |
 | Volume control | *Not decided* — **recommended: flow sensor**, timed mode as fallback (§8) |
@@ -40,7 +40,7 @@ Status: draft · Scope: single machine, v1
                     │  N58 (custom   │
                     │  app, MQTT)    │
                     └───────┬────────┘
-                            │ UART-1  JSON lines
+                            │ UART-1  $ frames
                     ┌───────▼────────┐  GPIO   ┌──────────────────────┐
                     │     ESP32      │───────► │ Pump/solenoid (relay)│
                     │ state machine  │◄─────── │ Flow sensor          │
@@ -54,7 +54,7 @@ Status: draft · Scope: single machine, v1
 Responsibilities:
 
 - **Cloud** is the only thing that decides "this payment is valid → dispense X ml". It serialises orders per machine and handles refunds.
-- **N58** is a transparent bridge: MQTT ⇄ UART JSON lines, plus network status reporting.
+- **N58** is a transparent bridge: MQTT ⇄ UART `$` frames, plus network status, signal and NTP time. It gets its MQTT settings from the ESP32 at every boot.
 - **ESP32** owns the UI, dispensing and safety. It never talks to the payment gateway.
 - **DWIN** is a dumb display: page switching, touch codes, progress values.
 
@@ -228,22 +228,38 @@ Safety in both modes:
 
 The firmware will support both modes behind one `Dispenser` interface, selected by config.
 
-## 9. ESP32 ↔ N58 UART protocol (JSON lines)
+## 9. ESP32 ↔ N58 UART protocol (`$` dialect, from TrackBot)
 
-UART-1, 115200 8N1. One JSON object per line, terminated by `\n`, max 512 bytes. Field `t` = message type.
+Reused from the TrackBot Gateway N58 firmware (`D:\TRACKBOT_GW`), see [firmware/n58/README.md](../firmware/n58/README.md). UART, 115200 8N1. Frames are `$name$` or `$name$<json>$`; each ESP32 frame is sent in one write, the N58 prefixes its lines with `\r\n`. A frame stays under 1000 bytes; strings inside the JSON contain no `$` or `"`.
 
-| Direction | Message | Meaning |
+**Settings live on the ESP32** (NVS, never in git): broker, device ID, credentials. The N58 stores nothing and gets them in a handshake after every boot of either side.
+
+| Direction | Frame | Meaning |
 |---|---|---|
-| N58 → ESP32 | `{"t":"net","state":"MQTT_OK","rssi":-71}` | link state: `NO_SIM`, `NO_NET`, `PDP_UP`, `MQTT_OK`, `MQTT_DOWN` |
-| N58 → ESP32 | `{"t":"time","epoch":1765790000}` | network time (UTC seconds), sent on connect and every 10 min; ESP32 needs it to check `expiresAt` |
-| N58 → ESP32 | `{"t":"cmd","data":{...}}` | MQTT `cmd` payload forwarded as-is |
-| ESP32 → N58 | `{"t":"evt","data":{...}}` | publish `data` to `wd/{id}/evt` |
-| ESP32 → N58 | `{"t":"status","data":{...}}` | publish retained to `wd/{id}/status` |
-| both | `{"t":"ping"}` / `{"t":"pong"}` | UART link heartbeat every 5 s |
+| both | `$hello${"role":"esp\|n58","proto":1,"boot":N,"fw":".."}$` / `$hello_ack${..,"peer_boot":M}$` | announce a (re)start; a new `boot` = the other side restarted |
+| N58 → ESP32 | `$cfg_req${"boot":N,"need":["mqtt"]}$` (every 2 s until accepted) | send me the MQTT settings |
+| ESP32 → N58 | `$cfg_mqtt${…}$` | MQTT settings, below |
+| N58 → ESP32 | `$cfg_ack${"part":"mqtt","ok":true}$`, then `$hs_ready${..}$` | settings accepted, handshake complete |
+| N58 → ESP32 | `DATA CALL CONNECTED`, `MQTT connected`, `MQTT Sub ok`, `MQTT not connected` (plain text) | link state |
+| N58 → ESP32 | `$sig${"csq":N}$` | signal (CSQ 0–31, 99 unknown) every 10 s and on change → network icon |
+| N58 → ESP32 | `$time${"epoch":N}$` | UTC from NTP, after each sync (6 h) and every 10 min; the ESP32 needs it to check `expiresAt` |
+| N58 → ESP32 | `$mqtt_down${"topic":"wd/WD001/cmd","payload":{…}}$` | MQTT `cmd` message, payload as published |
+| ESP32 → N58 | `$config_mqtt_data${"topic":"evt","payload":{…}}$` | publish to `wd/WD001/evt` |
+| ESP32 → N58 | `$config_mqtt_data${"topic":"status","retain":true,"payload":{…}}$` | publish retained to `wd/WD001/status` |
+| ESP32 → N58 | `$query_mqtt_status$` / `$n58_reboot$` | ask the MQTT state / restart the module |
 
-- The N58 owns the device ID, broker credentials, TLS and LWT.
-- If the ESP32 sees no `pong` for 15 s, or `state != MQTT_OK` → the network icon shows offline and the ESP32 switches to Out of service (page 8) when idle.
-- The N58 buffers `evt` messages while MQTT is down (up to 10) and publishes them on reconnect.
+`$cfg_mqtt$` for machine WD001:
+
+```json
+{"host":"<broker>","port":1883,"tls":false,"client_id":"WD001","username":"WD001","password":"<secret>",
+ "qos":1,"keepalive_s":60,"subscribe":["wd/WD001/cmd"],"publish_prefix":"wd/WD001",
+ "will_topic":"wd/WD001/status","will_payload":"{\\"online\\":false}","will_retain":true}
+```
+
+- Payloads up to 460 bytes. Put `retain` before `payload` in `$config_mqtt_data$`.
+- While MQTT is down the N58 queues up to 10 messages (a retained `status` replaces the older one) and publishes them, in order, on reconnect. The queue is lost if the N58 restarts.
+- After `MQTT connected` the ESP32 publishes `{"online":true,…}` retained to `status`; the broker's last will sets `{"online":false}` when the link drops.
+- If the ESP32 hears nothing from the N58 for 30 s, or MQTT is not connected → the network icon shows offline and the ESP32 switches to Out of service (page 8) when idle.
 
 ## 10. ESP32 firmware (PlatformIO, Arduino)
 
@@ -273,7 +289,7 @@ A `dispense` that arrives while DISPENSING gets `failed/BUSY`. This shouldn't ha
 | Module | FreeRTOS task | Job |
 |---|---|---|
 | `dwin` | DWIN RX task | parse 5A A5 frames → key events; write helpers |
-| `link` | N58 RX task | JSON-line parse (ArduinoJson), heartbeat, net state |
+| `link` | N58 RX task | `$` frame parse (N58Link from TrackBot), handshake, net state, time |
 | `dispenser` | dispense task | flow/timed control, progress callbacks, safety |
 | `app` | main loop | state machine, event queue, order de-dup (NVS) |
 | `config` | — | NVS: calibration, mode, recent orderIds |

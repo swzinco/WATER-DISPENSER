@@ -25,3 +25,11 @@ desktop.ini
 *.rar
 dwin/design/out/*/Out/
 dwin/backup/
+
+# N58 build output
+firmware/n58/out/
+
+# ESP32 firmware: build output, generated stamp, device secrets
+firmware/esp32/.pio/
+firmware/esp32/include/build_stamp.h
+firmware/esp32/include/device_config.h
