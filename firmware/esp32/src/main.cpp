@@ -10,9 +10,12 @@
  * (SetupPortal.h), display on Out of service. Save stores the settings and stays in setup mode; press the button
  * again for normal mode. A machine with WiFi chosen but no network saved starts in setup mode.
  * Status LED: on = online, off = offline, blinking = setup mode.
+ * Watchdog: if loop() stops running for 5 s the ESP32 restarts (and the pump output is off from the first line of
+ * setup()). The restart reason goes into the status message as "boot".
  *
  * Console (USB, 115200), one command per line:
  *   net | cfg | setup | restart         link status | settings (no passwords) | enter/leave setup mode | restart
+ *   freeze                              hang on purpose: the watchdog must restart the ESP32 within 5 s
  *   n58 | n58 q | n58 reboot            N58 link status | ask the MQTT state | restart the module   (4G only)
  *   n58 trace on|off | n58 raw <text>  show every line to/from the N58 | send text to it as typed (4G only)
  *   dwin | dwin trace on|off            display status | show every frame to/from the display
@@ -25,6 +28,7 @@
  */
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include <esp_system.h>
 
 #include "App.h"
 #include "board.h"
@@ -49,6 +53,7 @@ static WifiLink wifi;
 static Net *net = &wifi;
 static SetupPortal portal;
 static bool setupMode = false;
+static const char *bootReason = "?";
 static Dwin dwin(DWIN_UART_NUM == 2 ? Serial2 : Serial1, DWIN_TX_PIN, DWIN_RX_PIN);
 static Dispenser dispenser;
 static App app(dwin, dispenser);
@@ -91,6 +96,22 @@ static size_t buildN58Config(char *out, size_t cap, void *)
 
 /* ------------------------------------------------- status and commands */
 
+static const char *resetReasonName(esp_reset_reason_t r)
+{
+    switch (r) {
+        case ESP_RST_POWERON:  return "power-on";
+        case ESP_RST_EXT:      return "reset pin";
+        case ESP_RST_SW:       return "restart";        /* setup button, console, or a deliberate restart */
+        case ESP_RST_PANIC:    return "crash";
+        case ESP_RST_INT_WDT:
+        case ESP_RST_TASK_WDT:
+        case ESP_RST_WDT:      return "watchdog";
+        case ESP_RST_BROWNOUT: return "brown-out";      /* supply voltage dipped */
+        case ESP_RST_DEEPSLEEP: return "deep sleep";
+        default:               return "other";
+    }
+}
+
 static void publishStatus()
 {
     JsonDocument d;
@@ -101,6 +122,7 @@ static void publishStatus()
     if (net->signalDbm(dbm, millis())) d["rssi"] = dbm;
     d["uptime"] = millis() / 1000;
     d["net"] = net->name();
+    d["boot"] = bootReason;
     char buf[N58Link::MAX_PAYLOAD + 1];
     const size_t n = serializeJson(d, buf, sizeof(buf));
     if (net->publish("status", buf, n, true)) Serial.printf("status published: %s\n", buf);
@@ -205,6 +227,10 @@ static void handleCommand(String line)
         enterOrLeaveSetup();
     } else if (line == "restart") {
         ESP.restart();
+    } else if (line == "freeze") {
+        Serial.println("freeze: hanging loop() on purpose; the watchdog should restart the ESP32 within 5 s");
+        Serial.flush();
+        for (;;) {}                  /* watchdog test */
     } else if (line.startsWith("n58") && cfg.useWifi) {
         Serial.println("n58: not in use (network is WiFi; choose 4G on the setup page)");
     } else if (line == "n58") {
@@ -268,7 +294,9 @@ void setup()
     delay(200);
 
     cfg.load();
-    Serial.printf("\nSatvam water dispenser ESP32 %s (built %s), machine %s\n", FW_VERSION, BUILD_STAMP, cfg.deviceId);
+    bootReason = resetReasonName(esp_reset_reason());
+    Serial.printf("\nSatvam water dispenser ESP32 %s (built %s), machine %s, started after: %s\n", FW_VERSION, BUILD_STAMP,
+                  cfg.deviceId, bootReason);
     cfg.printTo(Serial);
     setupMode = Settings::setupRequested() || (cfg.useWifi && !cfg.wifiSsid[0]);
 
@@ -284,6 +312,7 @@ void setup()
         if (!Settings::setupRequested()) Serial.println("setup: no WiFi network saved yet");
         app.holdOutOfService(true);
         portal.begin(cfg, dispenser, FW_VERSION);
+        enableLoopWDT();
         return;
     }
     net->onDown(onCommand, nullptr);
@@ -295,6 +324,7 @@ void setup()
         n58.begin();             /* starts the handshake: hello every second until the N58 answers */
         n58.queryStatus();       /* the N58 may have booted before us */
     }
+    enableLoopWDT();             /* from here loop() must come round at least every 5 s */
 }
 
 void loop()

@@ -164,14 +164,19 @@ const STATUS: Record<OrderStatus, { label: string; tone: 'blue' | 'green' | 'amb
   EXPIRED: { label: 'Not paid', tone: 'grey' },
 };
 
+// The machine's own state names (firmware App::stateName) in plain words.
 const STATE_TEXT: Record<string, string> = {
-  IDLE: 'Idle', DISPENSING: 'Dispensing', OUT_OF_SERVICE: 'Out of service', OFF: 'Off', ERROR: 'Error',
+  STARTING: 'Starting up', IDLE: 'Ready', BUSY: 'Customer paying', DISPENSING: 'Dispensing',
+  OUT_OF_SERVICE: 'Out of service', OFF: 'Off', ERROR: 'Error',
 };
 
-function signalText(rssi: unknown) {
+function signalText(rssi: unknown, net: unknown) {
   if (typeof rssi !== 'number') return null;
-  const word = rssi >= -75 ? 'good' : rssi >= -85 ? 'fair' : 'weak'; // 4G RSSI
-  return `${word} (${rssi} dBm)`;
+  const wifi = net === 'WiFi';
+  const word = wifi
+    ? (rssi >= -60 ? 'strong' : rssi >= -70 ? 'good' : rssi >= -80 ? 'fair' : 'weak')
+    : (rssi >= -75 ? 'good' : rssi >= -85 ? 'fair' : 'weak'); // 4G RSSI
+  return `${word} (${wifi ? 'WiFi, ' : ''}${rssi} dBm)`;
 }
 
 function dispensedText(o: OrderRow) {
@@ -185,9 +190,9 @@ function dashboardPage(v: {
   stats: TodayStats; orders: OrderRow[]; device: DeviceRow | null; deviceId: string; now: Date; canRefundAll: boolean; nonce: string;
 }) {
   const { stats, orders, device, now } = v;
-  const status = (device?.last_status ?? {}) as { rssi?: unknown };
+  const status = (device?.last_status ?? {}) as { rssi?: unknown; net?: unknown; boot?: unknown };
   const online = !!device?.online;
-  const signal = online ? signalText(status.rssi) : null;
+  const signal = online ? signalText(status.rssi, status.net) : null;
   const state = device?.state ? (STATE_TEXT[device.state] ?? device.state) : null;
 
   const rows = orders.map((o) => {
@@ -268,6 +273,7 @@ function dashboardPage(v: {
     <span class="pill ${online ? 'on' : 'off'}"><i></i>Machine ${esc(v.deviceId)} ${online ? 'online' : 'offline'}</span>
     <span>Last seen <b>${esc(ago(device?.last_seen_at ?? null, now))}</b></span>
     ${signal ? `<span>Signal <b>${esc(signal)}</b></span>` : ''}
+    ${online && typeof status.boot === 'string' && status.boot !== 'power-on' && status.boot !== 'restart' ? `<span>Last start <b>${esc(status.boot)}</b></span>` : ''}
     ${state && online ? `<span>State <b>${esc(state)}</b></span>` : ''}
   </section>
 

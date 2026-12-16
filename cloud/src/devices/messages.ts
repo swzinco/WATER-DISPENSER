@@ -46,5 +46,9 @@ export const deviceStatusSchema = z.object({
   fw: z.string().optional(),
   rssi: z.number().optional(),
   uptime: z.number().optional(),
+  /** Link in use: "WiFi" or "4G (N58)". */
+  net: z.string().optional(),
+  /** Why the machine last started: power-on, restart, watchdog, crash, brown-out, ... */
+  boot: z.string().optional(),
 });
 export type DeviceStatus = z.infer<typeof deviceStatusSchema>;

@@ -158,6 +158,7 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 
 | Date | Task ID | Test | Result (Pass / Fail) | Notes | Tester |
 |---|---|---|---|---|---|
+| 2026-12-16 | M2.4, M6 | Watchdog on the real ESP32: console `freeze` → task watchdog restart after 5 s → back online, status `boot: watchdog`; dashboard shows states in plain words (Ready, Customer paying, ...), WiFi signal and the unexpected-restart reason | Pass | Server tests 40/40 | Claude |
 | 2026-12-16 | M3.6, M3.7, M1.5 (D7) | Real ESP32 (WROOM, COM4) + real display: first boot in setup mode (hotspot, Out of service page), WiFi set from a phone, online over WiFi to the demo broker (Welcome, 3 bars, NTP time); demo QR 250 ml → dispense command → Dispensing page, ack → no sensor fitted: NO_FLOW after 3 s → Welcome; server refunded | Pass | Pump and flow sensor not wired yet; simulated WD001 switched off on the droplet (DEMO_SIM=off) | Claude + user |
 | 2026-12-16 | M3.6 (D7) | ESP32 build with WiFi link, settings in NVS, setup hotspot page, BOOT-button setup mode | Pass | No warnings; Flash 64.6 % of the 1.9 MB `min_spiffs` app partition, RAM 16.6 %. Not run on an ESP32 yet | Claude |
 | 2026-12-16 | M3.1 | Demo broker on the droplet (port 1884): anonymous and wrong password refused; WD001 receives `wd/WD001/cmd`, cannot read `wd/WD002/cmd` or `#`; demo QR order ack → done through it | Pass | Also from the office PC over the internet as WD001 (login, subscribe, publish) after the firewall rule was added | Claude |

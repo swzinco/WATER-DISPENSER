@@ -1,13 +1,18 @@
 {
   "expo": {
-    "name": "Water Dispenser",
+    "name": "Satvam",
     "slug": "water-dispenser",
     "version": "0.1.0",
     "scheme": "waterdispenser",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
     "android": {
       "package": "com.zinco.waterdispenser",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      },
       "versionCode": 1
     },
     "plugins": [

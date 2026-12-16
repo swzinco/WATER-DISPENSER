@@ -25,6 +25,8 @@ Not taken: Modbus, web UI, alarms, login, tags, RTC, ConfigStore, firmware updat
 
 **Setup button:** one press of the board's **BOOT** button (or console `setup`) switches between normal mode and setup mode; nothing else switches it (Save keeps setup mode, there is no timeout). Each switch restarts the ESP32, about 2 s. In setup mode the machine is the hotspot, shows *Temporarily out of service* and sells nothing; refused while water is running. The page has no login, so it only runs in setup mode, never on the shop's WiFi. Passwords are never sent to the browser; an empty password field keeps the saved one.
 
+**Watchdog:** if `loop()` stops for 5 s the ESP32 restarts; the pump output is switched off on the first line of `setup()`, and an order cut off this way is reported `failed HW_FAULT` after the restart. The status message carries `"boot"` (power-on, restart, watchdog, crash, brown-out...); the dashboard shows it after an unexpected start.
+
 Status LED (GPIO2): on = online, off = offline, blinking = setup mode, flicker = BOOT button pressed.
 
 Console commands (type `help` for the list):
@@ -32,6 +34,7 @@ Console commands (type `help` for the list):
 | Command | |
 |---|---|
 | `net`, `cfg`, `setup`, `restart` | link status; settings (no passwords); enter or leave setup mode; restart |
+| `freeze` | hang on purpose to test the watchdog (the ESP32 must restart within 5 s) |
 | `n58`, `n58 q`, `n58 reboot`, `n58 trace on\|off`, `n58 raw <text>` | N58 link (4G only) |
 | `dwin`, `dwin trace on\|off`, `page <n>`, `key <hex>` | display |
 | `app`, `status` | screen flow state; publish the status now |

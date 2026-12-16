@@ -60,4 +60,13 @@ npm run typecheck
 npx expo install --check     # versions match Expo SDK 54
 ```
 
+**Standalone demo APK** (works without the PC; a development build shows "Unable to load script" without Metro):
+
+```
+WATER_EXTRA_CLEARTEXT_HOSTS=168.144.178.223 npx expo prebuild --platform android --no-install
+cd android && WATER_EXTRA_CLEARTEXT_HOSTS=168.144.178.223 ./gradlew.bat assembleRelease
+```
+
+The APK is `android/app/build/outputs/apk/release/app-release.apk` (copy kept in `dist/`, git-ignored). It is signed with the debug key and allows plain HTTP only to the demo server's IP: a test build, not for the Play Store. Install with `adb install -r <apk>` or copy it to the phone.
+
 **App still shows old code after an edit?** Metro can miss file changes and keep serving a cached bundle. Stop it and start again with `npx expo start --clear`, then reload the app. Do not start Metro with `CI=1`: that turns file watching off. If the USB cable drops, `adb reverse` is lost and the app shows "No connection": run `adb reverse tcp:3000 tcp:3000` and `adb reverse tcp:8081 tcp:8081` again.
