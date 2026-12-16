@@ -1,8 +1,8 @@
 /*
  * Example of include/device_config.h: this machine's identity and MQTT broker.
  * Copy it to device_config.h and fill it in. device_config.h is git-ignored and must never be committed.
- * Without it the firmware builds with these placeholders, and the N58 rejects them ("host missing").
- * Later these values move to NVS (set over the console or from the cloud).
+ * These are only first-boot defaults: the setup page (hotspot mode) saves its own values in NVS, which win.
+ * With no WiFi network here or saved, the machine starts in setup mode.
  */
 #pragma once
 
@@ -12,3 +12,8 @@
 #define MQTT_TLS            false
 #define MQTT_USERNAME       DEVICE_ID
 #define MQTT_PASSWORD       ""
+
+#define NET_USE_WIFI        true               /* true: ESP32 WiFi; false: 4G through the N58 */
+#define WIFI_SSID           ""
+#define WIFI_PASSWORD       ""
+#define SETUP_AP_PASSWORD   "change-me-please" /* setup hotspot, 8..32 characters */

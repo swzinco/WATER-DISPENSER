@@ -220,6 +220,11 @@ uint8_t N58Link::signalBars(uint32_t nowMs) const
     return 1;
 }
 
+bool N58Link::online(uint32_t nowMs) const
+{
+    return _hsReady && mqttConnected() && _lastRxMs != 0 && nowMs - _lastRxMs < 30000;
+}
+
 bool N58Link::utcNow(uint32_t &epoch) const
 {
     if (_epoch == 0) return false;

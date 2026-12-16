@@ -23,3 +23,8 @@
 #define FLOW_SENSOR_PIN     34   /* pulse input, input-only pin             */
 #define LEVEL_SWITCH_PIN    35   /* optional tank float switch, input-only  */
 #define STATUS_LED_PIN      2
+
+/* Setup button: the board's BOOT button (GPIO0, LOW when pressed). One press switches normal <-> setup mode.
+ * A panel button can go on any free pin (e.g. 27) with a pull-up; change the pin here. */
+#define SETUP_BUTTON_PIN    0
+#define SETUP_DEBOUNCE_MS   50

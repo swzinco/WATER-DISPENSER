@@ -1,0 +1,10 @@
+# Topic rules (Mosquitto acl_file). Anything not allowed here is denied.
+
+# The cloud server: every machine.
+user water-server
+topic readwrite wd/#
+
+# Each machine logs in with its machine ID as username (e.g. WD001) and may only use its own topics.
+pattern read wd/%u/cmd
+pattern write wd/%u/evt
+pattern write wd/%u/status

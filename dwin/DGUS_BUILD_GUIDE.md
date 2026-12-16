@@ -82,7 +82,7 @@ Open the matching image in `out/overlay/` beside the tool: it shows every contro
 
 ### Touch areas: Basic touch control, function **Return key code**
 
-For each one: VP **`0x1000`**, key code from the table, page switch **none**, press effect **none**.
+For each one: VP **`0x1000`**, key code from the table, **Data auto-uploading ticked** (otherwise the display stores the touch but never sends it), page switch **none** (`-1`), press effect **none** (`-1`).
 
 | Page | Button | x | y | w | h | Key code |
 |---|---|---|---|---|---|---|
@@ -138,7 +138,6 @@ Set these in the tool's CFG / configuration editor (it writes the `T5L*.CFG` fil
 |---|---|
 | UART2 baud rate | **115200** (8N1) |
 | CRC | **off** |
-| Touch data auto-upload | **on** (so touches are sent without being asked) |
 | Start-up page | **0** |
 | Touch beep | your choice |
 | Backlight | 100 % (lower it later if you want) |
@@ -193,5 +192,5 @@ A touch must **not** change the page by itself; the ESP32 does that.
 | Pages in the wrong order | Backgrounds were not added in name order (step 2) |
 | Wrong icon or digit shown | Icons not added in name order, or wrong icon min / digit-0 ID (steps 3–4) |
 | Black or white corners around the bar | Icon control set to transparent / filter background; use "as is" |
-| No touch frames received | Auto-upload off in CFG, or wrong baud rate |
+| No touch frames received | **Data auto-uploading** not ticked on the touch areas (VP `0x1000` changes but nothing is sent), or wrong baud rate |
 | Update does not start from the SD card | Card not FAT32 / 4096 clusters, or `DWIN_SET` not at the card's root |

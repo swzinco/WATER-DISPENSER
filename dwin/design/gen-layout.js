@@ -83,3 +83,23 @@ L.push('');
 
 fs.writeFileSync(path.join(__dirname, '..', 'DWIN_LAYOUT.md'), L.join('\n'));
 console.log('wrote dwin/DWIN_LAYOUT.md');
+
+// Firmware header: page ids, VP addresses and key codes for the ESP32 (same source as the screens).
+const cname = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
+const H = [];
+H.push('/* Generated from dwin/design/spec.js by dwin/design/gen-layout.js: edit the spec, not this file. */');
+H.push('#pragma once');
+H.push('#include <stdint.h>');
+H.push('');
+H.push('/* Page ids (background order in 32.icl) */');
+for (const p of SPEC.pages) H.push(`static const uint8_t PAGE_${p.name.toUpperCase()} = ${p.id};`);
+H.push('');
+H.push('/* VP addresses */');
+for (const [k, v] of Object.entries(SPEC.vp)) H.push(`static const uint16_t VP_${cname(k)} = ${hex(v)};`);
+H.push('');
+H.push('/* Key codes written to VP_KEY by the touch areas */');
+for (const [k, v] of Object.entries(SPEC.keys)) H.push(`static const uint16_t KEY_${cname(k)} = ${hex(v)};`);
+H.push('');
+const hdrPath = path.join(__dirname, '..', '..', 'firmware', 'esp32', 'include', 'dwin_layout.h');
+fs.writeFileSync(hdrPath, H.join('\n'));
+console.log('wrote firmware/esp32/include/dwin_layout.h');

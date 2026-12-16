@@ -26,7 +26,9 @@
 
 #include <Arduino.h>
 
-class N58Link {
+#include "Net.h"
+
+class N58Link : public Net {
 public:
     enum class Mqtt : uint8_t { Unknown, NotConnected, Connected, Subscribed };
 
@@ -45,10 +47,13 @@ public:
     /* Sends the settings now (after they were edited). Does nothing before the N58 has said hello. */
     void pushConfig();
     bool peerSeen() const { return _peerSeen; }
-    bool ready() const { return _hsReady; }          /* handshake complete: the N58 has accepted the settings */
+    bool ready() const override { return _hsReady; }  /* handshake complete: the N58 has accepted the settings */
+    /* handshake done, MQTT connected and the N58 heard from within 30 s */
+    bool online(uint32_t nowMs) const override;
 
     void begin(uint32_t baud = 115200);
-    void update();
+    const char *name() const override { return "4G (N58)"; }
+    void update() override;
 
     /* Sends one complete command in a single write (the N58 expects it that way). */
     bool send(const char *data, size_t len);
@@ -57,7 +62,7 @@ public:
      * Needs only the handshake: while MQTT is down the N58 queues the message (10 at most) and sends it
      * on reconnect. False if the handshake is not complete or the message is too long. */
     static const size_t MAX_PAYLOAD = 460;           /* the N58 caps a publish at 512 bytes */
-    bool publish(const char *topicSuffix, const char *payloadJson, size_t payloadLen, bool retain = false);
+    bool publish(const char *topicSuffix, const char *payloadJson, size_t payloadLen, bool retain = false) override;
     uint32_t publishCount() const { return _published; }
     void queryStatus();
     void rebootModule();
@@ -68,11 +73,11 @@ public:
     bool mqttConnected() const { return _mqtt == Mqtt::Connected || _mqtt == Mqtt::Subscribed; }
     bool dataCall() const { return _dataCall; }
     /* Signal in dBm from the N58's CSQ report, or false while unknown (no report yet, CSQ 99, or older than 60 s). */
-    bool signalDbm(int &dbm, uint32_t nowMs) const;
+    bool signalDbm(int &dbm, uint32_t nowMs) const override;
     /* Network icon level 0-4 (0 = no usable signal or no MQTT). */
-    uint8_t signalBars(uint32_t nowMs) const;
+    uint8_t signalBars(uint32_t nowMs) const override;
     /* UTC seconds now, from the last $time$ message plus the time since; false until one has arrived. */
-    bool utcNow(uint32_t &epoch) const;
+    bool utcNow(uint32_t &epoch) const override;
     uint32_t lastRxMs() const { return _lastRxMs; }
     uint32_t rxBytes() const { return _rxTotal; }
     uint32_t txBytes() const { return _txTotal; }
@@ -81,8 +86,7 @@ public:
 
     /* Called for every message the N58 forwards from a subscribed topic. payload is the JSON
      * text as published (object/array), or the plain text when the sender published a string. */
-    typedef void (*DownHandler)(const char *topic, const char *payload, size_t payloadLen, void *ctx);
-    void onDown(DownHandler handler, void *ctx) { _downHandler = handler; _downCtx = ctx; }
+    void onDown(DownHandler handler, void *ctx) override { _downHandler = handler; _downCtx = ctx; }
     const char *lastDownTopic() const { return _lastTopic; }
 
     /* Called for every other "$name${json}$" message from the N58. name has no '$' signs. */
@@ -94,7 +98,7 @@ public:
     uint32_t badDown() const { return _badDown; }
 
     static const char *mqttName(Mqtt m);
-    void printStatus(Print &out, uint32_t nowMs) const;
+    void printStatus(Print &out, uint32_t nowMs) const override;
     void setTrace(bool on) { _trace = on; }
 
 private:

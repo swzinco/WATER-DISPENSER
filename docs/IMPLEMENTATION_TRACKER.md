@@ -44,6 +44,7 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 | D4 | Tank level sensor | Yes | M2.1 | Pending | |
 | D5 | Server hosting and domain | Small cloud VPS + domain + TLS | M3.1 | Partly decided | DigitalOcean (2026-12-15). For now the demo runs on the shared Ri-Gas dev droplet `rigas-dev-01` (168.144.178.223), own containers in `/opt/water`. Domain + TLS still open |
 | D6 | App login | None in v1 | M5 | Decided | No login in v1 (2026-12-15) |
+| D7 | Demo machine network | 4G (N58) | M3 | Decided for the demo | Demo uses the ESP32's own WiFi straight to the broker, no N58 (2026-12-16). Setup hotspot + page: one press of the BOOT button switches normal ↔ setup mode, nothing else switches it (user's request, 2026-12-16). N58 code kept, selectable on the setup page |
 
 ---
 
@@ -54,7 +55,7 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 | ID | Task | Depends on | Owner | Status | Done when |
 |---|---|---|---|---|---|
 | P0.1 | Create repo folders `firmware/esp32`, `firmware/n58`, `cloud`, `phone-app/android`, `phone-app/ios`, `dwin`; `git init` | — | | Done | Folders committed; pushed to github.com/swzinco/WATER-DISPENSER (2026-12-15) |
-| P0.2 | PlatformIO project (Arduino framework, ESP32 board), add ArduinoJson | P0.1 | | In progress | Blank firmware builds and flashes. `firmware/esp32` builds (2026-12-16); not flashed yet |
+| P0.2 | PlatformIO project (Arduino framework, ESP32 board), add ArduinoJson | P0.1 | | Done | Blank firmware builds and flashes. `firmware/esp32` built and flashed to the bench ESP32 (2026-12-16) |
 | P0.3 | Confirm ESP32 pin map from schematic: DWIN UART2, N58 UART1, relay, flow sensor, level switch | — | | Not started | `include/pins.h` matches schematic |
 | P0.4 | Order hardware: flow sensor, solenoid/pump, relay/MOSFET driver, level switch, power supply | D2, D4 | | Not started | Parts on the bench |
 | P0.5 | N58 SDK and toolchain; "hello" over UART to ESP32 | — | | In progress | ESP32 prints a line sent by the N58. SDK copied to `D:\N58_SDK`; `firmware\n58\build.bat` builds `SATVAM_WD_N58_V0.1.0.pac` (2026-12-16). Not on hardware yet |
@@ -69,8 +70,8 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 | M1.1 | Design DGUS pages 0–8 (Starting, Welcome, Choose, QR×3, Dispensing, Thank you, Out of service) | P0.8 | | In progress | Pages load on the display. Background images, icons and layout done (`dwin/DWIN_LAYOUT.md`); build steps in `dwin/DGUS_BUILD_GUIDE.md`; DGUS project not built yet |
 | M1.2 | Placeholder QR images on pages 3–5 (real ones in M4.10) | M1.1 | | In progress | Each QR page shows an image and its price |
 | M1.3 | Touch return keys on VP `0x1000` (codes `0x0001`–`0x0003`, `0x0010`, `0x0020`) | M1.1 | | Not started | Key frames seen on the ESP32 serial log |
-| M1.4 | ESP32 `dwin` module: 5A A5 frame parser, page switch, write int / text VP | P0.2 | | Not started | Unit tested against sample frames |
-| M1.5 | ESP32 `app` state machine: WELCOME, DASHBOARD, QR_SHOWN (90 s), DISPENSING, THANK_YOU, OUT_OF_SERVICE | M1.4 | | Not started | All transitions in ARCHITECTURE §10.1 work |
+| M1.4 | ESP32 `dwin` module: 5A A5 frame parser, page switch, write int / text VP | P0.2 | | Code done | Unit tested against sample frames. `Dwin.cpp`: frames, page read-back, key upload + VP 0x1000 poll; logic checked on the real display from the PC (test log 2026-12-16); not flashed |
+| M1.5 | ESP32 `app` state machine: WELCOME, DASHBOARD, QR_SHOWN (90 s), DISPENSING, THANK_YOU, OUT_OF_SERVICE | M1.4 | | Code done | All transitions in ARCHITECTURE §10.1 work. `App.cpp` has every state; QR flow tested on the real display, dispensing untested on an ESP32 |
 | M1.6 | QR countdown on VP `0x1106`; Cancel returns to Dashboard | M1.5 | | Not started | Timeout and Cancel both return to Dashboard |
 | M1.7 | Simulated dispense: serial command `sim 500` runs the dispensing screen | M1.5 | | Not started | Progress bar runs, then Thank-you, then Welcome |
 | M1.8 | Test pass: navigation, cancel, timeout, dispense from any screen | M1.1–M1.7 | | Not started | Logged in Test log (§5) |
@@ -80,24 +81,24 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 | ID | Task | Depends on | Owner | Status | Done when |
 |---|---|---|---|---|---|
 | M2.1 | Wire relay/MOSFET, flow sensor, level switch | P0.3, P0.4 | | Not started | Wiring photo and schematic in `docs/` |
-| M2.2 | `Dispenser` interface + `FlowDispenser` (pulse ISR, stop at target) | P0.2 | | Not started | Stops at target pulse count |
-| M2.3 | `TimedDispenser` fallback (`msPerMl`) | M2.2 | | Not started | Selectable by config |
-| M2.4 | Safety: output OFF at boot, hard timeout (2× expected), no-flow 3 s, low-water | M2.2 | | Not started | Each fault stops the pump and reports a reason |
-| M2.5 | Calibration: serial command, store `pulsesPerLitre` / `msPerMl` in NVS | M2.2 | | Not started | Value survives a reboot |
-| M2.6 | Progress to DWIN (VP `0x1100`, `0x1102`, `0x1104`) | M1.4, M2.2 | | Not started | Screen shows live ml |
+| M2.2 | `Dispenser` interface + `FlowDispenser` (pulse ISR, stop at target) | P0.2 | | Code done | Stops at target pulse count. `Dispenser.cpp` flow mode; untested on hardware |
+| M2.3 | `TimedDispenser` fallback (`msPerMl`) | M2.2 | | Code done | Selectable by config (`disp mode timed` or cloud `config`); untested |
+| M2.4 | Safety: output OFF at boot, hard timeout (2× expected), no-flow 3 s, low-water | M2.2 | | Code done | Each fault stops the pump and reports a reason. Timeout also capped 10 s under the cloud T_max; untested |
+| M2.5 | Calibration: serial command, store `pulsesPerLitre` / `msPerMl` in NVS | M2.2 | | Code done | Value survives a reboot. `disp ppl <n>`, `disp msml <n>`, `test <ml>`; untested |
+| M2.6 | Progress to DWIN (VP `0x1100`, `0x1102`, `0x1104`) | M1.4, M2.2 | | Code done | Screen shows live progress (VP `0x1100` 0–100 only; ml VPs dropped with the redesign). Pages 6 → 7 → 1 checked on the real display from the PC |
 | M2.7 | Accuracy test: 10 runs per volume with a measuring jug | M2.1–M2.6 | | Not started | All runs within ±5%; logged |
 
 ### M3 — Machine online (N58 + broker + ESP32 link)
 
 | ID | Task | Depends on | Owner | Status | Done when |
 |---|---|---|---|---|---|
-| M3.1 | Mosquitto/EMQX on VPS: TLS 8883, device username/password, ACL per topic | P0.7 | | Not started | `mosquitto_sub` over TLS works; ACL blocks other topics |
+| M3.1 | Mosquitto/EMQX on VPS: TLS 8883, device username/password, ACL per topic | P0.7 | | In progress | `mosquitto_sub` over TLS works; ACL blocks other topics. Demo: own Mosquitto in `/opt/water` on 1884, passwords + ACL done and tested (not the Ri-Gas EMQX). Firewall open; TLS still to do |
 | M3.2 | N58: network attach, PDP context, report `net` state over UART | P0.5 | | Code done | ESP32 receives `DATA CALL CONNECTED` / `MQTT connected` / `MQTT not connected` (TrackBot code). Untested on hardware |
 | M3.3 | N58: MQTT TLS connect, LWT `{"online":false}`, subscribe `wd/WD001/cmd` | M3.1, M3.2 | | Code done | Broker shows device connected; LWT fires on power cut. LWT added to the TrackBot code; untested |
 | M3.4 | N58: UART `$` bridge (`cmd` → ESP32; `evt` / `status` → publish), handshake, `time` | M3.3 | | Code done | Messages pass both ways. TrackBot `$` dialect (§9), NTP `$time$` added; untested |
 | M3.5 | N58: auto-reconnect; buffer up to 10 `evt` while offline | M3.4 | | Code done | Events sent while offline arrive after reconnect. Queue added; untested |
-| M3.6 | ESP32 `link` module: `$` frames (TrackBot N58Link), handshake, net state → network icon / Out of service | P0.2 | | In progress | Pulling the antenna shows Out of service. N58Link, handshake, `signalBars()`, `utcNow()` done; icon / Out of service wait for the DWIN module |
-| M3.7 | ESP32 dispense command handling: expiry check, de-dup (last 20 orderIds in NVS), BUSY, ack/done/failed | M3.6, M2.2 | | Not started | Each rule passes its test in M3.9 |
+| M3.6 | ESP32 `link` module: `$` frames (TrackBot N58Link), handshake, net state → network icon / Out of service | P0.2 | | In progress | Pulling the antenna shows Out of service. N58Link, handshake, `signalBars()`, `utcNow()` done; icon / Out of service done in `App`. WiFi alternative `WifiLink` (esp-mqtt) behind the same `Net` interface, plus `Settings` in NVS and the `SetupPortal` hotspot page (D7); builds, untested on hardware |
+| M3.7 | ESP32 dispense command handling: expiry check, de-dup (last 20 orderIds in NVS), BUSY, ack/done/failed | M3.6, M2.2 | | Code done | Each rule passes its test in M3.9. Also BAD_COMMAND, LOW_WATER, retry queue, restart mid-order → failed HW_FAULT; untested |
 | M3.8 | ESP32 status publish (on change + every 60 s) | M3.6 | | In progress | Retained status visible on broker |
 | M3.9 | Test pass: publish dispense → water; duplicate ignored; expired rejected; offline screen | M3.1–M3.8 | | Not started | Logged |
 
@@ -157,6 +158,12 @@ The full context for each decision is in DESIGN_REVIEW.md. Until a decision is m
 
 | Date | Task ID | Test | Result (Pass / Fail) | Notes | Tester |
 |---|---|---|---|---|---|
+| 2026-12-16 | M3.6, M3.7, M1.5 (D7) | Real ESP32 (WROOM, COM4) + real display: first boot in setup mode (hotspot, Out of service page), WiFi set from a phone, online over WiFi to the demo broker (Welcome, 3 bars, NTP time); demo QR 250 ml → dispense command → Dispensing page, ack → no sensor fitted: NO_FLOW after 3 s → Welcome; server refunded | Pass | Pump and flow sensor not wired yet; simulated WD001 switched off on the droplet (DEMO_SIM=off) | Claude + user |
+| 2026-12-16 | M3.6 (D7) | ESP32 build with WiFi link, settings in NVS, setup hotspot page, BOOT-button setup mode | Pass | No warnings; Flash 64.6 % of the 1.9 MB `min_spiffs` app partition, RAM 16.6 %. Not run on an ESP32 yet | Claude |
+| 2026-12-16 | M3.1 | Demo broker on the droplet (port 1884): anonymous and wrong password refused; WD001 receives `wd/WD001/cmd`, cannot read `wd/WD002/cmd` or `#`; demo QR order ack → done through it | Pass | Also from the office PC over the internet as WD001 (login, subscribe, publish) after the firewall rule was added | Claude |
+| 2026-12-16 | M2.2–M2.6, M3.7 | ESP32 build with Dispenser and dispense command handling | Pass | No warnings except the missing device_config.h; RAM 8.0 %, Flash 30.3 %. Not run on an ESP32 (none connected) | Claude |
+| 2026-12-16 | M2.6 | Dispensing screens on the real display from the PC: page 6, progress 0→100, page 7, page 1 | Pass | Page read-back matched each time; bar look to be checked by eye | Claude |
+| 2026-12-16 | M1.1, M1.4 | Real display (DGUS project `dwin_v1.0.0`) driven over COM3 by a PC copy of the ESP32 Dwin/App logic: Welcome → Choose → QR 250 / 500 / 1000, Cancel, Back, QR 90 s timeout, Choose 30 s idle; page read-back matches every time. Touch "Data auto-uploading" ticked: each tap arrives as `5A A5 06 83 10 00 01 00 20` | Pass | Before the tick the display stored touches but did not send them: ESP32 driver now also polls VP 0x1000 every 100 ms and clears stale keys at start. ESP32 itself not flashed yet | Claude + owner |
 | 2026-12-16 | P0.2, M3.6 | ESP32 firmware (`firmware/esp32`, N58Link from TrackBot) builds with PlatformIO; N58 parser (ported to Python) reads the ESP32 `$cfg_mqtt$` frame and publish frames correctly, incl. the escaped last-will JSON | Pass | Not flashed; no host C compiler, so the parser check used a line-by-line Python port | Claude |
 | 2026-12-16 | P0.5 | N58 firmware extracted from TrackBot builds with the Neoway SDK (`firmware\n58\build.bat`) | Pass | `SATVAM_WD_N58_V0.1.0.pac`; 3 warnings, all in code carried over from TrackBot. Not run on a module yet | Claude |
 | 2026-12-15 | M5.3, M5.6 | App points at the droplet demo server (`app.json` extra.apiBaseUrl `http://168.144.178.223:3000`). Home: while the server can't be reached, status shows "Machine status unknown: no connection" and Buy is disabled (it used to keep showing the last "online"). Typecheck OK | Open | Not yet checked on the phone (not connected). The debug app still loads its code from Metro over USB; a phone with no cable needs a standalone test APK (`WATER_EXTRA_CLEARTEXT_HOSTS=168.144.178.223` for plain http) | |
