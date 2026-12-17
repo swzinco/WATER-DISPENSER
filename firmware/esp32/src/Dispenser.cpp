@@ -21,14 +21,33 @@ static uint32_t readPulses()
 
 void Dispenser::outputOffEarly()
 {
-    digitalWrite(PUMP_RELAY_PIN, LOW);
-    pinMode(PUMP_RELAY_PIN, OUTPUT);
-    digitalWrite(PUMP_RELAY_PIN, LOW);
+    for (const int pin : {PUMP_RELAY_PIN, VALVE_RELAY_PIN}) {
+        digitalWrite(pin, RELAY_OFF);   /* level set before the pin becomes an output: no on-glitch */
+        pinMode(pin, OUTPUT);
+        digitalWrite(pin, RELAY_OFF);
+    }
 }
 
-void Dispenser::pumpOn(bool on)
+void Dispenser::setPump(bool on)
 {
-    digitalWrite(PUMP_RELAY_PIN, on ? HIGH : LOW);
+    digitalWrite(PUMP_RELAY_PIN, on ? RELAY_ON : RELAY_OFF);
+    _pumpOut = on;
+}
+
+void Dispenser::setValve(bool open)
+{
+    digitalWrite(VALVE_RELAY_PIN, open ? RELAY_ON : RELAY_OFF);
+    _valveOut = open;
+}
+
+bool Dispenser::manual(bool pump, bool valve)
+{
+    if (running()) return false;
+    _pumpPending = _valvePending = false;
+    setPump(pump);
+    setValve(valve);
+    _manualUntilMs = (pump || valve) ? (millis() + MANUAL_MAX_MS) | 1 : 0;
+    return true;
 }
 
 void Dispenser::begin()
@@ -42,6 +61,8 @@ void Dispenser::begin()
         _s.msPerMl = p.getUShort("msml", _s.msPerMl);
         _s.levelSwitch = p.getBool("lvl", _s.levelSwitch);
         _s.levelLowIsHigh = p.getBool("lvlhi", _s.levelLowIsHigh);
+        _s.valveLeadMs = clampDelay(p.getUShort("vlead", _s.valveLeadMs));
+        _s.valveLagMs = clampDelay(p.getUShort("vlag", _s.valveLagMs));
         p.end();
     }
     if (_s.pulsesPerLitre == 0) _s.pulsesPerLitre = 450;
@@ -58,6 +79,8 @@ void Dispenser::setSettings(const Settings &s)
     _s = s;
     if (_s.pulsesPerLitre == 0) _s.pulsesPerLitre = 450;
     if (_s.msPerMl == 0) _s.msPerMl = 30;
+    _s.valveLeadMs = clampDelay(_s.valveLeadMs);
+    _s.valveLagMs = clampDelay(_s.valveLagMs);
     Preferences p;
     if (p.begin("disp", false)) {
         p.putUChar("mode", _s.mode == Mode::Timed ? 1 : 0);
@@ -65,6 +88,8 @@ void Dispenser::setSettings(const Settings &s)
         p.putUShort("msml", _s.msPerMl);
         p.putBool("lvl", _s.levelSwitch);
         p.putBool("lvlhi", _s.levelLowIsHigh);
+        p.putUShort("vlead", _s.valveLeadMs);
+        p.putUShort("vlag", _s.valveLagMs);
         p.end();
     }
 }
@@ -99,13 +124,29 @@ bool Dispenser::start(uint16_t ml, uint32_t maxMs)
     _lastPulseMs = _startMs;
     _endPulses = _startPulses;
     _result = Result::Running;
-    pumpOn(true);
+    _manualUntilMs = 0;
+    _valvePending = false;
+    setValve(true);
+    if (_s.valveLeadMs == 0) {
+        _pumpPending = false;
+        setPump(true);
+    } else {
+        _pumpPending = true;
+        _pumpAtMs = _startMs + _s.valveLeadMs;
+    }
     return true;
 }
 
 void Dispenser::stop(Result r)
 {
-    pumpOn(false);
+    _pumpPending = false;
+    setPump(false);
+    if (_s.valveLagMs == 0) {
+        setValve(false);
+    } else {
+        _valvePending = true;
+        _valveAtMs = millis() + _s.valveLagMs;
+    }
     _endPulses = readPulses();
     _stopMs = millis();
     _result = r;
@@ -118,8 +159,22 @@ void Dispenser::abort()
 
 void Dispenser::update()
 {
-    if (!running()) return;
     const uint32_t now = millis();
+    if (_pumpPending && (int32_t)(now - _pumpAtMs) >= 0) {
+        _pumpPending = false;
+        setPump(true);
+    }
+    if (_valvePending && (int32_t)(now - _valveAtMs) >= 0) {
+        _valvePending = false;
+        setValve(false);
+    }
+    if (_manualUntilMs && (int32_t)(now - _manualUntilMs) >= 0) {
+        _manualUntilMs = 0;
+        setPump(false);
+        setValve(false);
+        Serial.println("dispenser: manual run ended after 30 s, pump and valve off");
+    }
+    if (!running()) return;
     const uint32_t elapsed = now - _startMs;
 
     if (_runMode == Mode::Flow) {
@@ -195,6 +250,9 @@ void Dispenser::printStatus(Print &out) const
                _s.mode == Mode::Flow ? "flow" : "timed", _s.pulsesPerLitre, _s.msPerMl,
                _s.levelSwitch ? "on" : "off", _s.levelSwitch ? (_s.levelLowIsHigh ? " (HIGH = low)" : " (LOW = low)") : "",
                waterOk() ? "ok" : "LOW");
+    out.printf("dispenser: pump %s, valve %s; valve opens %u ms before the pump, closes %u ms after it%s\n",
+               _pumpOut ? "ON" : "off", _valveOut ? "OPEN" : "closed", _s.valveLeadMs, _s.valveLagMs,
+               _manualUntilMs ? " (manual)" : "");
     out.printf("dispenser: %s, target %u ml, %u ml / %lu pulses in %lu ms (%u%%), sensor total %lu pulses\n",
                resultName(_result), _targetMl, dispensedMl(), (unsigned long)pulses(), (unsigned long)durationMs(),
                percent(), (unsigned long)readPulses());

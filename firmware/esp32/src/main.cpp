@@ -23,6 +23,8 @@
  *   app | status                        screen flow state | publish the status now
  *   disp                                dispenser settings and last result
  *   disp mode flow|timed | disp ppl <n> | disp msml <n> | disp level off|low|high
+ *   disp vlead <ms> | disp vlag <ms>    valve opens <ms> before the pump starts | closes <ms> after it stops
+ *   pump on|off | valve on|off          by hand, for testing and priming (not while dispensing; off after 30 s)
  *                                       mode | flow-sensor pulses per litre | ms per ml | tank switch (level = "low")
  *   test <ml> | stop                    bench dispense without an order (nothing sent to the cloud) | stop the pump
  */
@@ -128,7 +130,8 @@ static void publishStatus()
     if (net->publish("status", buf, n, true)) Serial.printf("status published: %s\n", buf);
 }
 
-/* {"type":"config", any of "mode":"flow"|"timed", "pulsesPerLitre", "msPerMl", "levelSwitch", "levelLowIsHigh"} */
+/* {"type":"config", any of "mode":"flow"|"timed", "pulsesPerLitre", "msPerMl", "levelSwitch", "levelLowIsHigh",
+ *  "valveLeadMs", "valveLagMs"} */
 static void applyConfig(JsonDocument &d)
 {
     Dispenser::Settings s = dispenser.settings();
@@ -141,6 +144,10 @@ static void applyConfig(JsonDocument &d)
     if (msml > 0 && msml <= 1000) s.msPerMl = (uint16_t)msml;
     if (d["levelSwitch"].is<bool>()) s.levelSwitch = d["levelSwitch"];
     if (d["levelLowIsHigh"].is<bool>()) s.levelLowIsHigh = d["levelLowIsHigh"];
+    const long lead = d["valveLeadMs"] | -1L;
+    if (lead >= 0 && lead <= Dispenser::MAX_VALVE_DELAY_MS) s.valveLeadMs = (uint16_t)lead;
+    const long lag = d["valveLagMs"] | -1L;
+    if (lag >= 0 && lag <= Dispenser::MAX_VALVE_DELAY_MS) s.valveLagMs = (uint16_t)lag;
     if (dispenser.running()) {
         Serial.println("config: not while dispensing, ignored");
         return;
@@ -267,7 +274,9 @@ static void handleCommand(String line)
         else if (arg == "level off") s.levelSwitch = false;
         else if (arg == "level low") { s.levelSwitch = true; s.levelLowIsHigh = false; }
         else if (arg == "level high") { s.levelSwitch = true; s.levelLowIsHigh = true; }
-        else { Serial.println("disp mode flow|timed | disp ppl <n> | disp msml <n> | disp level off|low|high"); return; }
+        else if (arg.startsWith("vlead ")) s.valveLeadMs = (uint16_t)arg.substring(6).toInt();
+        else if (arg.startsWith("vlag ")) s.valveLagMs = (uint16_t)arg.substring(5).toInt();
+        else { Serial.println("disp mode flow|timed | disp ppl <n> | disp msml <n> | disp level off|low|high | disp vlead <ms> | disp vlag <ms>"); return; }
         if (dispenser.running()) { Serial.println("not while dispensing"); return; }
         dispenser.setSettings(s);
         dispenser.printStatus(Serial);
@@ -275,11 +284,19 @@ static void handleCommand(String line)
         if (!app.localDispense((uint16_t)line.substring(5).toInt())) Serial.println("test: cannot start (busy, 0 ml or tank low)");
     } else if (line == "stop") {
         app.abortDispense();
+    } else if (line == "pump on" || line == "pump off" || line == "valve on" || line == "valve off") {
+        const bool on = line.endsWith(" on");
+        const bool pump = line.startsWith("pump") ? on : dispenser.pumpIsOn();
+        const bool valve = line.startsWith("valve") ? on : dispenser.valveIsOpen();
+        if (!dispenser.manual(pump, valve)) { Serial.println("not while dispensing"); return; }
+        if (pump && !valve) Serial.println("note: pump on with the valve closed pushes against it; open the valve too");
+        dispenser.printStatus(Serial);
     } else {
         Serial.println("commands: net | cfg | setup | restart | n58 | n58 q | n58 reboot | n58 trace on|off | n58 raw <text>");
         Serial.println("          dwin | dwin trace on|off");
         Serial.println("          page <n> | key <hex> | app | status");
-        Serial.println("          disp | disp mode flow|timed | disp ppl <n> | disp msml <n> | disp level off|low|high | test <ml> | stop");
+        Serial.println("          disp | disp mode flow|timed | disp ppl <n> | disp msml <n> | disp level off|low|high");
+        Serial.println("          disp vlead <ms> | disp vlag <ms> | pump on|off | valve on|off | test <ml> | stop");
     }
 }
 
@@ -287,7 +304,7 @@ static void handleCommand(String line)
 
 void setup()
 {
-    Dispenser::outputOffEarly();     /* pump OFF before anything else */
+    Dispenser::outputOffEarly();     /* pump and valve OFF before anything else */
     pinMode(STATUS_LED_PIN, OUTPUT);
     pinMode(SETUP_BUTTON_PIN, INPUT_PULLUP);
     Serial.begin(115200);

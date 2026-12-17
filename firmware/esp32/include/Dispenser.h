@@ -4,8 +4,12 @@
  * Two modes behind one interface, chosen by the "mode" setting:
  *   Flow  - count flow-sensor pulses, stop at ml x pulsesPerLitre / 1000; no pulses for 3 s -> NO_FLOW.
  *   Timed - run the pump for ml x msPerMl (no fault detection, add the level switch).
- * Safety in both: hard timeout = 2 x the expected time (expected = ml x msPerMl), output OFF at boot and on every
+ * Safety in both: hard timeout = 2 x the expected time (expected = ml x msPerMl), outputs OFF at boot and on every
  * stop, optional tank level switch -> LOW_WATER. Settings are kept in NVS (Preferences namespace "disp").
+ *
+ * Pump and solenoid valve are separate outputs. Start: valve opens, pump starts valveLeadMs later (never pumps
+ * against a closed valve). Stop: pump stops at once, valve closes valveLagMs later (pressure in the line drains, then
+ * a clean shut-off). manual() drives them by hand for testing and priming, and turns both off after MANUAL_MAX_MS.
  */
 #pragma once
 
@@ -22,12 +26,16 @@ public:
         uint16_t msPerMl = 30;          /* nominal flow (2 L/min); timed mode and the timeout */
         bool levelSwitch = false;       /* tank float switch fitted                           */
         bool levelLowIsHigh = false;    /* switch input level that means "tank low"           */
+        uint16_t valveLeadMs = 100;     /* valve open -> pump on                              */
+        uint16_t valveLagMs = 300;      /* pump off -> valve closed                           */
     };
 
     static constexpr uint32_t NO_FLOW_MS = 3000;
     static constexpr uint32_t MIN_TIMEOUT_MS = 10000;
+    static constexpr uint32_t MANUAL_MAX_MS = 30000;
+    static constexpr uint16_t MAX_VALVE_DELAY_MS = 5000;
 
-    /* Call first thing in setup(): pump output OFF before anything else runs. */
+    /* Call first thing in setup(): pump and valve outputs OFF before anything else runs. */
     static void outputOffEarly();
 
     void begin();                       /* loads the settings, attaches the pulse interrupt */
@@ -36,6 +44,10 @@ public:
     bool start(uint16_t ml, uint32_t maxMs = 0);
     void update();                      /* call every loop: measures, stops on target or fault */
     void abort();                       /* stop now; result Aborted                         */
+    /* Pump and valve by hand (testing, priming); false while dispensing. Both go off after MANUAL_MAX_MS. */
+    bool manual(bool pump, bool valve);
+    bool pumpIsOn() const { return _pumpOut; }
+    bool valveIsOpen() const { return _valveOut; }
 
     bool running() const { return _result == Result::Running; }
     Result result() const { return _result; }
@@ -68,6 +80,13 @@ private:
     uint32_t _lastPulseMs = 0;
     uint32_t _endPulses = 0;            /* counter at stop, so late pulses do not count */
 
+    bool _pumpOut = false, _valveOut = false;
+    bool _pumpPending = false, _valvePending = false;   /* pump on / valve off waiting for their delay */
+    uint32_t _pumpAtMs = 0, _valveAtMs = 0;
+    uint32_t _manualUntilMs = 0;        /* 0 = no manual run                                */
+
     void stop(Result r);
-    void pumpOn(bool on);
+    void setPump(bool on);
+    void setValve(bool open);
+    static uint16_t clampDelay(uint16_t ms) { return ms > MAX_VALVE_DELAY_MS ? MAX_VALVE_DELAY_MS : ms; }
 };

@@ -41,6 +41,8 @@ Console commands (type `help` for the list):
 | `disp` | dispenser settings and last result |
 | `disp mode flow\|timed`, `disp ppl <n>`, `disp msml <n>`, `disp level off\|low\|high` | dispenser settings, kept in NVS |
 | `test <ml>`, `stop` | bench dispense with no order (nothing sent to the cloud); stop the pump |
+| `pump on\|off`, `valve on\|off` | drive the pump and valve by hand for testing and priming (not while dispensing; both off after 30 s) |
+| `disp vlead <ms>`, `disp vlag <ms>` | valve opens this long before the pump starts (default 100) / closes this long after it stops (default 300) |
 
 ## What it does
 
@@ -60,5 +62,5 @@ Console commands (type `help` for the list):
 
 - Flow mode (default): counts falling edges on `FLOW_SENSOR_PIN` and stops at `ml × pulsesPerLitre / 1000` (default 450 pulses/L, YF-S201 nominal; calibrate with `test 1000` and a measuring jug). No pulse for 3 s → `NO_FLOW`.
 - Timed mode: runs for `ml × msPerMl` (default 30 ms/ml, about 2 L/min).
-- Both: `PUMP_RELAY_PIN` HIGH = on, set LOW first thing at boot; hard timeout 2 × `ml × msPerMl` (at least 10 s), capped 10 s below the cloud's T_max for that size (60 / 90 / 150 s) so the machine always reports before the cloud gives up.
+- Both: pump (`PUMP_RELAY_PIN` GPIO4, relay 1) and solenoid valve (`VALVE_RELAY_PIN` GPIO33, relay 2) are separate outputs for a low-level trigger relay module (LOW = on; `RELAY_ON`/`RELAY_OFF` in board.h), both set to off first thing at boot. Start: valve opens, pump starts `valveLeadMs` later; stop: pump off at once, valve closes `valveLagMs` later; hard timeout 2 × `ml × msPerMl` (at least 10 s), capped 10 s below the cloud's T_max for that size (60 / 90 / 150 s) so the machine always reports before the cloud gives up.
 - GPIO34/35 have no internal pull-ups: the flow sensor and level switch need external pull-ups.

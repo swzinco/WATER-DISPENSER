@@ -19,7 +19,11 @@
 #define DWIN_RX_PIN         16
 
 /* Dispensing hardware (proposal, ARCHITECTURE.md section 8) */
-#define PUMP_RELAY_PIN      4    /* HIGH = pump / solenoid on               */
+#define PUMP_RELAY_PIN      4    /* relay 1: pump                           */
+#define VALVE_RELAY_PIN     33   /* relay 2: solenoid valve                 */
+/* Relay module input: low-level trigger (IN LOW = relay on). For a high-level trigger module swap the two. */
+#define RELAY_ON            LOW
+#define RELAY_OFF           HIGH
 #define FLOW_SENSOR_PIN     34   /* pulse input, input-only pin             */
 #define LEVEL_SWITCH_PIN    35   /* optional tank float switch, input-only  */
 #define STATUS_LED_PIN      2

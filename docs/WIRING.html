@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Satvam dispenser wiring</title>
+<meta name="claude:search" content="A wiring diagram for a water dispenser controller: a 12 V supply, a 5 V buck converter, an ESP32 board, a 7 inch touch display, a 2-channel relay, a small water pump, a solenoid valve and a flow sensor. Drawn as a blueprint-style schematic on deep blue, with a drawing of the valve, pump and sensor joined by tubes and wires, a pin-by-pin connection table and safety checks before power-on.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--box:#0f3157;--sky:#8fd3ff;--ink:#ffffff;--soft:#b9cde0;--v12:#ff5c8a;--v5:#ffd166;--gnd:#a9bccf;--sig:#8fd3ff}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 10px}
+h2{font-weight:600;font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 14px}
+p{max-width:70ch;margin:0 0 12px;color:var(--soft)}
+.scroll{overflow-x:auto}
+figure{margin:0}
+svg{display:block;width:100%;height:auto}
+.big{min-width:1000px}
+.strip{min-width:760px}
+figcaption{color:var(--soft);font-size:15px;margin-top:10px;max-width:80ch}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;margin:14px 0 0;padding:0;list-style:none;font-size:15px}
+.key li{display:flex;align-items:center;gap:8px}
+.key i{display:inline-block;width:28px;height:4px;border-radius:2px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid #24496f;vertical-align:top}
+th{color:var(--sky);font-weight:600}
+td b{color:var(--ink)}
+.c12{color:var(--v12)}.c5{color:var(--v5)}.cs{color:var(--sig)}.cg{color:var(--gnd)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 48px}
+ol,ul{margin:0;padding-left:1.2em}
+li{margin-bottom:8px}
+.warn{background:#ff5c8a;color:#1a0710;padding:16px 18px;border-radius:10px;font-weight:600;max-width:none}
+.warn span{font-weight:400}
+.alt{background:#0d2d4d}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid #24496f}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--sky)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+<h1>Satvam dispenser wiring</h1>
+<p>One 12 V adapter powers everything. A buck converter makes 5 V for the ESP32, display, relay and flow sensor. A 2-channel relay switches the pump (D4) and the solenoid valve (GPIO33) separately, so the firmware can open the valve before the pump starts and close it after the pump stops.</p>
+
+<figure>
+<div class="scroll">
+<svg class="big" viewBox="0 0 1200 700" role="img" aria-label="Wiring diagram: 12 V adapter through a fuse to the buck converter and both relay COM pins; 5 V rail to ESP32 VIN, display, relay VCC and flow sensor; ESP32 D4 to relay IN1 and GPIO33 to relay IN2; GPIO17 and GPIO16 to the display; flow sensor signal through a 10k and 20k divider to GPIO34; relay 1 NO to the pump, relay 2 NO to the valve; all grounds joined." font-family="Hanken Grotesk, system-ui, sans-serif" font-size="15">
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8fd3ff"/></marker>
+<symbol id="gnd" viewBox="-12 0 24 18" width="24" height="18" overflow="visible">
+<path d="M0 0V7M-11 7H11M-7 11H7M-3 15H3" stroke="#a9bccf" stroke-width="2.5" fill="none"/>
+</symbol>
+</defs>
+
+<g fill="#0f3157" stroke="#8fd3ff" stroke-width="1.5">
+<rect x="30" y="40" width="160" height="100" rx="8"/>
+<rect x="300" y="150" width="170" height="90" rx="8"/>
+<rect x="740" y="95" width="200" height="135" rx="8"/>
+<rect x="990" y="40" width="180" height="70" rx="8"/>
+<rect x="990" y="150" width="180" height="70" rx="8"/>
+<rect x="60" y="400" width="200" height="120" rx="8"/>
+<rect x="480" y="340" width="220" height="330" rx="10"/>
+<rect x="860" y="340" width="310" height="200" rx="10"/>
+</g>
+<rect x="920" y="372" width="230" height="140" rx="4" fill="#061a2e" stroke="#24496f"/>
+
+<g fill="none" stroke-width="3" stroke-linejoin="round">
+<path stroke="#ff5c8a" d="M190 70H205M255 70H720V180H740M720 120H740M330 70V150"/>
+<path stroke="#ff5c8a" d="M940 120H962V75H990M940 185H990"/>
+<path stroke="#ffd166" d="M385 240V270M290 270H1020V340M290 270V420H260M510 270V340M760 270V230"/>
+<path stroke="#8fd3ff" d="M850 230V262A8 8 0 0 1 850 278V300H600V340M900 230V262A8 8 0 0 1 900 278V315H670V340"/>
+<path stroke="#8fd3ff" d="M260 470H300M350 470H480M400 470V500M400 540V552"/>
+<path stroke="#8fd3ff" d="M700 420H856" marker-end="url(#ar)"/>
+<path stroke="#8fd3ff" d="M860 460H704" marker-end="url(#ar)"/>
+<path stroke="#8fd3ff" stroke-dasharray="6 6" d="M480 620H440"/>
+<path stroke="#a9bccf" d="M190 115H215V128M470 215H500V228M800 230V238M1080 110V120M1080 220V232M160 520V532M590 670V682M1100 540V552"/>
+</g>
+<rect x="205" y="62" width="50" height="16" rx="3" fill="#0a2540" stroke="#ff5c8a" stroke-width="2"/>
+<rect x="300" y="462" width="50" height="16" rx="2" fill="#0a2540" stroke="#8fd3ff" stroke-width="2"/>
+<rect x="392" y="500" width="16" height="40" rx="2" fill="#0a2540" stroke="#8fd3ff" stroke-width="2"/>
+
+<g fill="#ff5c8a"><circle cx="330" cy="70" r="4.5"/><circle cx="720" cy="120" r="4.5"/></g>
+<g fill="#ffd166"><circle cx="385" cy="270" r="4.5"/><circle cx="510" cy="270" r="4.5"/><circle cx="760" cy="270" r="4.5"/></g>
+<circle cx="400" cy="470" r="4.5" fill="#8fd3ff"/>
+
+<use href="#gnd" x="203" y="128"/><use href="#gnd" x="488" y="228"/><use href="#gnd" x="788" y="238"/>
+<use href="#gnd" x="1068" y="120"/><use href="#gnd" x="1068" y="232"/><use href="#gnd" x="148" y="532"/>
+<use href="#gnd" x="578" y="682"/><use href="#gnd" x="1088" y="552"/><use href="#gnd" x="388" y="552"/>
+
+<g fill="#ffffff" text-anchor="middle">
+<text x="110" y="84" font-weight="700">12 V adapter</text><text x="110" y="106" fill="#b9cde0">3 A or more</text>
+<text x="385" y="184" font-weight="700">Buck converter</text><text x="385" y="206" fill="#b9cde0">12 V → 5 V, 3 A</text>
+<text x="840" y="150" font-weight="700">Relay module</text><text x="840" y="172" fill="#b9cde0">2 channel</text>
+<text x="1080" y="68" font-weight="700">Pump R-385</text><text x="1080" y="90" fill="#b9cde0">relay 1 · diode + 100 nF</text>
+<text x="1080" y="178" font-weight="700">Solenoid valve</text><text x="1080" y="200" fill="#b9cde0">relay 2 · diode</text>
+<text x="160" y="440" font-weight="700">Flow sensor</text><text x="160" y="462" fill="#b9cde0">YF-S401</text>
+<text x="590" y="500" font-weight="700" font-size="18">ESP32 DevKit</text>
+<text x="590" y="524" fill="#b9cde0">LED and BOOT</text><text x="590" y="544" fill="#b9cde0">button on board</text>
+<text x="1035" y="436" font-weight="700" font-size="18">DWIN 7" display</text><text x="1035" y="460" fill="#b9cde0">DMG10600C070_03WTC</text>
+</g>
+
+<g fill="#ffffff" font-size="13">
+<text x="182" y="64" text-anchor="end" fill="#ff5c8a">+</text><text x="182" y="111" text-anchor="end" fill="#a9bccf">−</text>
+<text x="230" y="54" text-anchor="middle" fill="#ff5c8a">fuse 3 A</text>
+<text x="338" y="140" fill="#ff5c8a">12 V in</text>
+<text x="395" y="258" fill="#ffd166">5 V out</text>
+<text x="600" y="262" fill="#ffd166" text-anchor="middle">5 V</text>
+<text x="500" y="62" fill="#ff5c8a" text-anchor="middle">12 V</text>
+<text x="750" y="125">COM1</text><text x="750" y="185">COM2</text><text x="930" y="125" text-anchor="end">NO1</text><text x="930" y="190" text-anchor="end">NO2</text>
+<text x="760" y="220" text-anchor="middle">VCC</text><text x="800" y="220" text-anchor="middle">GND</text><text x="850" y="220" text-anchor="middle">IN1</text><text x="900" y="220" text-anchor="middle">IN2</text>
+<text x="982" y="70" text-anchor="end" fill="#ff5c8a">+</text><text x="982" y="180" text-anchor="end" fill="#ff5c8a">+</text>
+<text x="1090" y="124" fill="#a9bccf">−</text><text x="1090" y="236" fill="#a9bccf">−</text>
+<text x="725" y="294" text-anchor="middle" fill="#8fd3ff">D4 → IN1 (pump)</text><text x="785" y="334" text-anchor="middle" fill="#8fd3ff">GPIO33 → IN2 (valve)</text>
+<text x="510" y="362" text-anchor="middle">VIN</text><text x="600" y="362" text-anchor="middle">D4</text><text x="670" y="362" text-anchor="middle">GPIO33</text>
+<text x="688" y="425" text-anchor="end">GPIO17 TX2</text><text x="688" y="465" text-anchor="end">GPIO16 RX2</text>
+<text x="492" y="475">GPIO34</text><text x="492" y="625">GPIO35</text>
+<text x="590" y="660" text-anchor="middle">GND</text>
+<text x="780" y="412" text-anchor="middle" fill="#8fd3ff">TX → RX</text><text x="780" y="452" text-anchor="middle" fill="#8fd3ff">RX ← TX</text>
+<text x="1020" y="362" text-anchor="middle" fill="#ffd166">5 V</text>
+<text x="872" y="425">RX2</text><text x="872" y="465">TX2</text>
+<text x="1100" y="532" text-anchor="middle">GND</text>
+<text x="248" y="425" text-anchor="end" fill="#ffd166">red 5 V</text>
+<text x="248" y="475" text-anchor="end" fill="#8fd3ff">yellow</text>
+<text x="160" y="510" text-anchor="middle" fill="#a9bccf">black GND</text>
+<text x="325" y="454" text-anchor="middle" fill="#8fd3ff">10 kΩ</text>
+<text x="414" y="525" fill="#8fd3ff">20 kΩ</text>
+<text x="440" y="490" fill="#b9cde0" text-anchor="end">≤ 3.3 V</text>
+<text x="432" y="615" text-anchor="end" fill="#b9cde0">float switch, optional</text>
+<text x="432" y="635" text-anchor="end" fill="#b9cde0">not needed for the demo</text>
+</g>
+</svg>
+</div>
+<ul class="key" aria-label="Wire colours">
+<li><i style="background:var(--v12)"></i>12 V</li>
+<li><i style="background:var(--v5)"></i>5 V</li>
+<li><i style="background:var(--sig)"></i>Signal</li>
+<li><i style="background:var(--gnd)"></i>Ground: every ground symbol is joined together</li>
+</ul>
+<figcaption>Relay 1 powers the pump, relay 2 the valve; each takes 12 V on COM and gives it out on NO when its input is HIGH. The two resistors bring the flow sensor's 5 V pulses down to 3.3 V for the ESP32. Pin numbers match the firmware (board.h).</figcaption>
+</figure>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>Valve, pump and flow sensor: one line</h2>
+<p>Water goes through the three parts in this order. The valve on the can's side stops the can siphoning when the machine is idle or the power is off; the pump pulls water through it; the sensor measures what leaves for the cup.</p>
+<figure>
+<div class="scroll">
+<svg class="big" viewBox="0 0 1200 320" role="img" aria-label="Water flows from the can through the solenoid valve, the pump and the flow sensor to the outlet. The valve is powered from relay 2 and the pump from relay 1, each with a diode across it; the flow sensor takes 5 V and ground and sends pulses to GPIO34." font-family="Hanken Grotesk, system-ui, sans-serif" font-size="15">
+<defs><marker id="aw" viewBox="0 0 10 10" refX="2" refY="5" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5ad1e6"/></marker></defs>
+<g stroke="#5ad1e6" stroke-width="10" fill="none">
+<path d="M190 205H226" marker-end="url(#aw)"/><path d="M430 205H476" marker-end="url(#aw)"/><path d="M680 205H726" marker-end="url(#aw)"/><path d="M930 205H976" marker-end="url(#aw)"/>
+</g>
+<g fill="#0f3157" stroke="#8fd3ff" stroke-width="1.5">
+<rect x="20" y="155" width="170" height="100" rx="8"/><rect x="250" y="155" width="180" height="100" rx="8"/><rect x="500" y="155" width="180" height="100" rx="8"/><rect x="750" y="155" width="180" height="100" rx="8"/><rect x="1000" y="155" width="180" height="100" rx="8"/>
+</g>
+<g fill="none" stroke-width="3">
+<path stroke="#ff5c8a" d="M290 155V28M540 155V28"/>
+<path stroke="#a9bccf" d="M390 155V62M640 155V62M890 155V62"/>
+<path stroke="#ffd166" d="M790 155V62"/>
+<path stroke="#8fd3ff" d="M840 155V28"/>
+<path stroke="#ffffff" stroke-width="2" d="M290 95H332M348 95H390M540 95H582M598 95H640M540 122H586M594 122H640M586 112V132M594 112V132"/>
+<path stroke="#ffffff" stroke-width="2" d="M332 86V104M582 86V104"/>
+</g>
+<polygon points="348,86 348,104 334,95" fill="#ffffff"/><polygon points="598,86 598,104 584,95" fill="#ffffff"/>
+<g font-size="13" fill="#b9cde0"><text x="340" y="80" text-anchor="middle">diode</text><text x="590" y="80" text-anchor="middle">diode</text><text x="590" y="148" text-anchor="middle">100 nF</text></g>
+<g font-size="13" text-anchor="middle">
+<rect x="225" y="8" width="130" height="26" rx="13" fill="#0a2540" stroke="#ff5c8a"/><text x="290" y="26" fill="#ffffff">relay 2 NO, 12 V</text>
+<rect x="475" y="8" width="130" height="26" rx="13" fill="#0a2540" stroke="#ff5c8a"/><text x="540" y="26" fill="#ffffff">relay 1 NO, 12 V</text>
+<rect x="750" y="8" width="180" height="26" rx="13" fill="#0a2540" stroke="#8fd3ff"/><text x="840" y="26" fill="#ffffff">GPIO34 via 10k / 20k</text>
+<rect x="362" y="44" width="56" height="24" rx="12" fill="#0a2540" stroke="#a9bccf"/><text x="390" y="61" fill="#ffffff">GND</text>
+<rect x="612" y="44" width="56" height="24" rx="12" fill="#0a2540" stroke="#a9bccf"/><text x="640" y="61" fill="#ffffff">GND</text>
+<rect x="862" y="44" width="56" height="24" rx="12" fill="#0a2540" stroke="#a9bccf"/><text x="890" y="61" fill="#ffffff">GND</text>
+<rect x="762" y="44" width="56" height="24" rx="12" fill="#0a2540" stroke="#ffd166"/><text x="790" y="61" fill="#ffffff">5 V</text>
+</g>
+<g font-size="13">
+<text x="298" y="150" fill="#ff5c8a">+</text><text x="398" y="150" fill="#a9bccf">−</text>
+<text x="548" y="150" fill="#ff5c8a">+</text><text x="648" y="150" fill="#a9bccf">−</text>
+<text x="796" y="150" fill="#ffd166">red</text><text x="846" y="150" fill="#8fd3ff">yellow</text><text x="896" y="150" fill="#a9bccf">black</text>
+</g>
+<g fill="#fff" text-anchor="middle" font-weight="700">
+<text x="105" y="200">Water can</text><text x="340" y="200">Solenoid valve</text><text x="590" y="200">Pump R-385</text><text x="840" y="200">Flow sensor</text><text x="1090" y="200">Outlet</text>
+</g>
+<g fill="#b9cde0" text-anchor="middle" font-size="14">
+<text x="105" y="224">below the outlet</text><text x="340" y="224">normally closed</text><text x="590" y="224">IN → OUT marked</text><text x="840" y="224">YF-S401, arrow →</text><text x="1090" y="224">into the cup</text>
+<text x="214" y="290">¼ in RO tube</text><text x="459" y="282">¼ in → barb</text><text x="459" y="300">adapter</text><text x="709" y="290">6 mm tube</text><text x="959" y="290">6 mm tube</text>
+</g>
+</svg>
+</div>
+<figcaption>The diode across the valve and the pump has its striped end (the bar in the symbol) on the + wire. When an order starts, the valve opens first and the pump starts 0.1 s later, so the pump never sucks against a closed valve; at the end the pump stops and the valve closes 0.3 s later. Keep the sensor's outlet tube short and pointing down, so it drains the same way after every pour.</figcaption>
+</figure>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Connections, pin by pin</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>From</th><th>To</th><th>Wire</th></tr></thead>
+<tbody>
+<tr><td><b>12 V adapter +</b></td><td>Fuse 3 A, then buck IN+, relay COM1 and COM2</td><td class="c12">12 V</td></tr>
+<tr><td><b>12 V adapter −</b></td><td>Ground, shared by everything</td><td class="cg">GND</td></tr>
+<tr><td><b>Buck OUT+</b></td><td>ESP32 VIN, display 5 V, relay VCC, flow sensor red</td><td class="c5">5 V</td></tr>
+<tr><td><b>Buck OUT− / IN−</b></td><td>Ground</td><td class="cg">GND</td></tr>
+<tr><td><b>ESP32 GPIO4 (D4)</b></td><td>Relay IN1 (pump)</td><td class="cs">Signal</td></tr>
+<tr><td><b>ESP32 GPIO33</b></td><td>Relay IN2 (valve)</td><td class="cs">Signal</td></tr>
+<tr><td><b>ESP32 GPIO17 (TX2)</b></td><td>Display RX2</td><td class="cs">Signal</td></tr>
+<tr><td><b>ESP32 GPIO16 (RX2)</b></td><td>Display TX2</td><td class="cs">Signal</td></tr>
+<tr><td><b>Flow sensor yellow</b></td><td>10 kΩ to GPIO34; 20 kΩ from GPIO34 to ground</td><td class="cs">Signal</td></tr>
+<tr><td><b>Flow sensor black</b></td><td>Ground</td><td class="cg">GND</td></tr>
+<tr><td><b>Relay NO1</b></td><td>Pump +</td><td class="c12">12 V switched</td></tr>
+<tr><td><b>Relay NO2</b></td><td>Valve +</td><td class="c12">12 V switched</td></tr>
+<tr><td><b>Pump − and valve −</b></td><td>Ground (adapter −)</td><td class="cg">GND</td></tr>
+<tr><td><b>Diode 1N4007 ×2</b></td><td>One across the pump, one across the valve; striped end to +</td><td></td></tr>
+<tr><td><b>100 nF capacitor</b></td><td>Across the pump's two terminals</td><td></td></tr>
+<tr><td><b>ESP32 GND, display GND, relay GND</b></td><td>Ground</td><td class="cg">GND</td></tr>
+</tbody>
+</table>
+</div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>Check these before switching on</h2>
+<p class="warn">Set the buck converter to 5.0 V with a meter before connecting anything to it. <span>Adjustable modules often arrive set to 12 V or more, which would destroy the ESP32 and the display.</span></p>
+<div class="cols">
+<ol>
+<li><b>Relay type.</b> The firmware sets D4 HIGH to run the pump and GPIO33 HIGH to open the valve. Use a 2-channel relay module with a <b>high-level trigger</b> that works from a 3.3 V signal. If yours is low-level trigger, the pump runs at the wrong times: tell me and I'll flip it in the firmware.</li>
+<li><b>USB and 5 V together.</b> Many cheap DevKit boards have no protection between USB and VIN. When the USB cable is plugged in for flashing, disconnect the ESP32's VIN wire; keep its GND connected.</li>
+<li><b>One ground.</b> Every ground in the drawing goes to the same point. A missing ground is the usual reason the display or sensor misbehaves.</li>
+</ol>
+<ol start="4">
+<li><b>Wire size.</b> Use at least 0.5 mm² wire for the 12 V lines to the pump and valve; thin jumper wires are fine for the signals.</li>
+<li><b>Noise.</b> Keep the flow sensor's yellow wire away from the pump wires, and twist the two pump wires together.</li>
+<li><b>Flow direction.</b> The arrow on the sensor body and the IN/OUT marks on the pump point towards the outlet.</li>
+<li><b>Test dry first.</b> With no water, use <code>valve on</code>, <code>pump on</code>, <code>pump off</code>, <code>valve off</code> from the console and listen for each relay click, then connect the water.</li>
+</ol>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Parts to add</h2>
+<div class="cols">
+<ul>
+<li>12 V adapter, 3 A or more</li>
+<li>Buck converter 12 V → 5 V, 3 A (e.g. LM2596 or XL4015 module)</li>
+<li>Inline fuse holder with a 3 A fuse</li>
+<li>2-channel relay module, high-level trigger, 3.3 V compatible</li>
+</ul>
+<ul>
+<li>1N4007 diode ×2, 100 nF ceramic capacitor ×1</li>
+<li>10 kΩ and 20 kΩ resistors (or 10 kΩ + two 10 kΩ in series)</li>
+<li>6 mm barb to ¼-inch push-fit adapter, 6 mm silicone tube, ¼-inch RO tube</li>
+</ul>
+</div>
+</div></section>
+
+</body>
+</html>
